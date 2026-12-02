@@ -38,6 +38,7 @@ layout(std140, binding = 0) uniform buf {
     float rimTint;      // 0 = white rim (Dock / Menu Bar), 1 = rim + border take a brighter shade of the glass's own colour (widgets)
     float ringW;        // width in px of a thin border line along the very edge (0 = none)
     float flatInner;    // 1 = no inner edge shading (the darker inner rim); 0 = original. Appended last, unset = 0
+    float flatLight;    // 1 = even lighting (menus): no top sheen, rim and border line the same all round. Appended last, unset = 0
 };
 
 layout(binding = 1) uniform sampler2D src;
@@ -170,7 +171,8 @@ void main()
 
     // ── depth: soft top sheen, darker lower inner edge ──
     float ty = clamp((q.y + hs.y) / glassSize.y, 0.0, 1.0);
-    col += (1.0 - ty) * mix(0.040, 0.030, dark);
+    float fl = clamp(flatLight, 0.0, 1.0);
+    col += (1.0 - ty) * mix(0.040, 0.030, dark) * (1.0 - fl);
     float innerK = 1.0 - clamp(flatInner, 0.0, 1.0);
     col *= 1.0 - 0.12 * exp(-t / 6.0) * clamp(g.y, 0.0, 1.0) * innerK;
     col *= 1.0 - 0.10 * exp(-t / (bz * 0.45)) * innerK;          // thick glass absorbs light toward the edge (heavier feel)
@@ -181,7 +183,7 @@ void main()
     // ── specular rim, light from the top-left ──
     vec2  L      = normalize(vec2(-0.55, -0.83));
     float facing = dot(g, L);
-    float spec   = pow(max(facing, 0.0), 1.6) + 0.55 * pow(max(-facing, 0.0), 2.2);
+    float spec   = mix(pow(max(facing, 0.0), 1.6) + 0.55 * pow(max(-facing, 0.0), 2.2), 0.4, fl);   // 0.4 ≈ its average round the edge
     float hair   = exp(-t / 1.1);
     float wide   = exp(-t / 5.0);
     float edgeHi = hair * (0.18 + 0.78 * spec) + wide * 0.10 * (0.30 + spec);
@@ -196,7 +198,7 @@ void main()
     // thin border line right at the edge (anti-aliased), brighter on the lit side
     if (ringW > 0.0) {
         float ring = 1.0 - smoothstep(ringW * 0.5, ringW * 0.5 + 1.0, t);
-        col = mix(col, rimCol, ring * (0.55 + 0.35 * clamp(facing * 0.5 + 0.5, 0.0, 1.0)));
+        col = mix(col, rimCol, ring * (0.55 + 0.35 * mix(clamp(facing * 0.5 + 0.5, 0.0, 1.0), 0.5, fl)));
     }
 
     // ringW < 0: "corner light" border. A line (|ringW| px) that runs all the way round the glass and fades out only at the

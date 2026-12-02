@@ -1106,6 +1106,7 @@ Scope {
         property real rimTint: 0            // 1 = rim + border line take a brighter shade of the glass's own local colour
         property real shadowAmt: 1          // outer drop shadow (0 = none)
         property real flatInner: 0          // 1 = no darker inner edge shading (needs the rebuilt liquidglass shader)
+        property real flatLight: 0          // 1 = even lighting, as on a macOS menu: no top sheen, rim the same all round
         property real ringW: 0              // width (px) of the thin border line along the edge, 0 = none
         property real grain: 0.03
         property real blur: 5               // backdrop blur radius, px (settings slider)
@@ -1248,6 +1249,7 @@ Scope {
                     property real debug: g.debug ? 1 : 0
                     property real shadowAmt: g.shadowAmt
                     property real flatInner: g.flatInner
+                    property real flatLight: g.flatLight
                     property real rimTint: g.rimTint
                     property real ringW: g.ringW
                 }
@@ -7258,6 +7260,7 @@ Scope {
                         refreshOnResize: true
                         shadowAmt: 0
                         flatInner: 1
+                        flatLight: 1        // even lighting, as on a macOS menu
                         rimTint: 1
                         ringW: 1.4
                         cornerR: 14
@@ -7275,10 +7278,7 @@ Scope {
                         visible: root.panelDarkMode
                         anchors.fill: parent
                         radius: 14
-                        gradient: Gradient {
-                            GradientStop { position: 0.0; color: Qt.rgba(56 / 255, 56 / 255, 62 / 255, 0.34) }
-                            GradientStop { position: 1.0; color: Qt.rgba(30 / 255, 30 / 255, 34 / 255, 0.38) }
-                        }
+                        color: Qt.rgba(43 / 255, 43 / 255, 48 / 255, 0.36)     // one flat tint (was a top-to-bottom gradient), as on macOS
                     }
                     MenuBorder {
                         id: menuBorder
@@ -7438,6 +7438,7 @@ Scope {
                                 refreshOnResize: true
                                 shadowAmt: 0
                                 flatInner: 1
+                                flatLight: 1
                                 rimTint: 1
                                 ringW: 1.4
                                 cornerR: 14
@@ -7454,10 +7455,7 @@ Scope {
                                 visible: root.panelDarkMode
                                 anchors.fill: parent
                                 radius: 14
-                                gradient: Gradient {
-                                    GradientStop { position: 0.0; color: Qt.rgba(56 / 255, 56 / 255, 62 / 255, 0.34) }
-                                    GradientStop { position: 1.0; color: Qt.rgba(30 / 255, 30 / 255, 34 / 255, 0.38) }
-                                }
+                                color: Qt.rgba(43 / 255, 43 / 255, 48 / 255, 0.36)     // one flat tint (was a top-to-bottom gradient), as on macOS
                             }
                             MenuBorder { z: 2; anchors.fill: parent; cornerR: 14; dark: root.panelDarkMode; tint: root.menuBorderColor }
                             MouseArea { anchors.fill: parent }      // a click between rows doesn't fall through and close the menu
@@ -7598,6 +7596,7 @@ Scope {
                         refreshOnResize: true
                         shadowAmt: 0
                         flatInner: 1
+                        flatLight: 1
                         rimTint: 1
                         ringW: 0
                         cornerR: 14
