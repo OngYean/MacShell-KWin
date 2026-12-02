@@ -382,6 +382,9 @@ Scope {
     // Settings → Menu Bar → "Submenus open to the side": a submenu of an application's menu opens in its own panel next to
     // its parent row, as in KDE and macOS, instead of replacing the menu's contents with a "back" row at the top.
     property bool menuCascade: false
+    // Settings → Menu Bar → "Reverse scrolling on controls": scrolling down over the volume, brightness, keyboard-layout
+    // or workspace controls goes up instead, for all of them at once (see wheelY)
+    property bool invertWidgetScroll: false
     // Settings → Menu Bar → "Title without a window": what the bar shows as the app name while no window is active; "" = "Desktop"
     property string desktopTitle: ""
     property string terminal: "kitty"
@@ -425,7 +428,7 @@ Scope {
     readonly property var settingKeys: ["barEnabled", "darkMode", "appearanceMode", "accent", "fontFamily", "barHeight", "uiScaleAuto", "uiScaleManual", "glassOpacity",
         "barStyle", "barGlass", "glassRim", "glassGrain", "glassLiquid", "glassBlur", "barBgOpacity", "glassRealtime", "liveWallGlass", "glassDebug", "wallpaperPath", "use24h", "language", "showDate",
         "showSeconds", "showBatteryPercent", "showTray", "showSearch",
-        "spotlightEnabled", "reduceMotion", "ccEnabled", "notificationsEnabled", "clockAppEnabled", "ccStyle", "barLogoMode", "barCustomLogoPath", "barWidgets", "weekStartsMonday", "menuCascade", "desktopTitle", "appleMenuItems", "recentApps", "terminal", "launcher",
+        "spotlightEnabled", "reduceMotion", "ccEnabled", "notificationsEnabled", "clockAppEnabled", "ccStyle", "barLogoMode", "barCustomLogoPath", "barWidgets", "weekStartsMonday", "menuCascade", "invertWidgetScroll", "desktopTitle", "appleMenuItems", "recentApps", "terminal", "launcher",
         "filesCmd", "clipboardCmd", "appUsage", "clipHistory", "clipAutoPaste", "emojiRecent", "screenshotDir", "screenshotSave", "screenshotClipboard", "screenshotNotify", "nightTemp", "ccControls", "ccMigRec", "wallpaperDir", "wallpaperFavs", "wallpaperCmd", "wallpaperVideo", "wpRestorePath", "uiSounds", "gamingMode", "gamingAuto", "ccMigGame", "lockArtBackground",
         "lockClockStyle", "switcherStyle", "lockClockFont", "lockClockWeight", "lockClockMaterial", "lockClockIntensity", "lockClockTint", "lockClockDate", "autoContrast", "wallpaperAppearance", "wpPairLight", "wpPairDark",
         "notifDnd", "dnd", "nightOn", "keepAwake",
@@ -2204,7 +2207,9 @@ Scope {
     Timer { interval: 1200; running: true; repeat: false; onTriggered: root.osdReady = true }
     // Scroll wheel on a volume / brightness control: one mouse notch (120) is 5 %; a touchpad sends many small steps.
     // 0 for a sideways scroll, so callers skip it (setVolume would unmute).
-    function wheelStep(wheel) { return wheel.angleDelta.y / 120 * 0.05; }
+    function wheelStep(wheel) { return wheelY(wheel) / 120 * 0.05; }
+    // the vertical wheel delta every scrollable control reads, reversed by Settings → "Reverse scrolling on controls"
+    function wheelY(wheel) { return invertWidgetScroll ? -wheel.angleDelta.y : wheel.angleDelta.y; }
     function setVolume(v) { osdQuiet("volume", 600); if (sink && sink.audio) { sink.audio.muted = false; sink.audio.volume = Math.max(0, Math.min(1, v)); } }
     function toggleMute() { osdQuiet("volume", 600); if (sink && sink.audio) sink.audio.muted = !sink.audio.muted; }
     readonly property var micSource: Pipewire.defaultAudioSource
@@ -4372,7 +4377,7 @@ Scope {
         barLogoMode = "arch"; barCustomLogoPath = "";
         barWidgets = ["appleMenu", "appMenus", "workspaces", "volume", "keyboard", "notifications", "wifi", "bluetooth", "privacy", "controlCenter", "clock"];
         ccControls = ccDefault.slice();
-        uiScaleAuto = true; uiScaleManual = 1.0; desktopTitle = "";
+        uiScaleAuto = true; uiScaleManual = 1.0; desktopTitle = ""; invertWidgetScroll = false;
         appleMenuItems = undefined;
     }
 
@@ -6219,7 +6224,7 @@ Scope {
                         }
                         WheelHandler {
                             acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
-                            onWheel: event => root.hlWorkspace(event.angleDelta.y > 0 ? "e-1" : "e+1")
+                            onWheel: event => root.hlWorkspace(root.wheelY(event) > 0 ? "e-1" : "e+1")
                         }
                     }
 
@@ -6301,7 +6306,7 @@ Scope {
                             MouseArea {
                                 anchors.fill: parent
                                 onClicked: ui.openPop("vol", volBtn.mapToItem(ui, 0, 0).x + volBtn.width / 2)
-                                onWheel: wheel => root.setVolume(root.volume + (wheel.angleDelta.y > 0 ? 0.03 : -0.03))
+                                onWheel: wheel => root.setVolume(root.volume + (root.wheelY(wheel) > 0 ? 0.03 : -0.03))
                             }
                         }
                         // display brightness (optional, off by default): scroll to change it, click for the Control Center's slider
@@ -6342,7 +6347,7 @@ Scope {
                                     if (mouse.button === Qt.RightButton) ui.openPop("kb", kbBtn.mapToItem(ui, 0, 0).x + kbBtn.width / 2);
                                     else root.cycleKeyboardLayout(1);
                                 }
-                                onWheel: wheel => root.cycleKeyboardLayout(wheel.angleDelta.y > 0 ? -1 : 1)
+                                onWheel: wheel => root.cycleKeyboardLayout(root.wheelY(wheel) > 0 ? -1 : 1)
                             }
                         }
                         // battery

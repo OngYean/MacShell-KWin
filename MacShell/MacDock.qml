@@ -1931,6 +1931,11 @@ Scope {
                         SSwitch { t: pal; checked: root.bar ? root.bar.menuCascade : false; onToggled: v => { if (root.bar) root.bar.menuCascade = v; } }
                     }
                     SRow {
+                        t: pal; title: I18n.tr("Reverse scrolling on controls")
+                        subtitle: I18n.tr("Scrolling down over the volume, brightness, keyboard layout or workspaces goes up")
+                        SSwitch { t: pal; checked: root.bar ? root.bar.invertWidgetScroll : false; onToggled: v => { if (root.bar) root.bar.invertWidgetScroll = v; } }
+                    }
+                    SRow {
                         t: pal; title: I18n.tr("Title without a window")
                         subtitle: I18n.tr("Shown as the app name while no window is active. Leave empty for “Desktop”")
                         Rectangle {
