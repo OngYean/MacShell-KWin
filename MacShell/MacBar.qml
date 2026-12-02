@@ -1369,6 +1369,7 @@ Scope {
         property real tintMul: 1.0
         property real shadowAmt: 0.5
         property real flatInner: 0          // 1 = drop the darker inner edge shading (needs the rebuilt liquidglass shader)
+        property real flatLight: 0          // 1 = even lighting, as on macOS: no top sheen, rim the same all round
         readonly property real pad: 10
 
         // position inside the popover layer; reads every ancestor's x/y so it re-evaluates when anything moves
@@ -1430,6 +1431,7 @@ Scope {
                     property real debug: gg.gx.debug ? 1 : 0
                     property real shadowAmt: gg.shadowAmt
                     property real flatInner: gg.flatInner
+                    property real flatLight: gg.flatLight
                     property real rimTint: gg.gx.rimTint
                     property real ringW: gg.gx.ringW
                 }
@@ -6545,7 +6547,7 @@ Scope {
                     }
 
                     PopGlassCtx { id: volPopGlass; pop: volPop; frame: ui; source: ui.glassSrc; fullW: volPop.fullW; fullH: volPop.fullH }
-                    GGlass { anchors.fill: parent; gx: volPopGlass.ctx; cornerR: Math.min(26, 8 + 18 * volPop.t); thickness: 22; shadowAmt: 0; flatInner: 1 }
+                    GGlass { anchors.fill: parent; gx: volPopGlass.ctx; cornerR: Math.min(26, 8 + 18 * volPop.t); thickness: 22; shadowAmt: 0; flatInner: 1; flatLight: 1 }
                     MenuBorder { z: 2; anchors.fill: parent; cornerR: Math.min(26, 8 + 18 * volPop.t); dark: volPopGlass.ctx.dark; tint: volPopGlass.ctx.borderTint; amount: 1 }   // same border as the top-bar menus
                     MouseArea { anchors.fill: parent }      // clicks inside don't close the popover
 
@@ -6709,6 +6711,7 @@ Scope {
                         liquid: root.liquidOf(zone)
                         dark: root.effDark
                         bx: kbPop.x; by: kbPop.y
+                        flatLight: 1        // even lighting, as on macOS
                         cornerR: 22
                         tint: root.tintOf(zone)
                         thickness: 22
@@ -7033,6 +7036,7 @@ Scope {
                         thickness: 22
                         shadowAmt: 0
                         flatInner: 1
+                        flatLight: 1
                     }
                     // same border as the top-bar menus (File, Edit, ...) and the Wi-Fi / audio popovers
                     MenuBorder {
@@ -8076,7 +8080,7 @@ Scope {
                     }
 
                     PopGlassCtx { id: wifiPopGlass; pop: wifiPop; fromCC: wifiPop.fromCC; frame: ui; source: ui.glassSrc; fullW: wifiPop.fullW; fullH: wifiPop.fullH }
-                    GGlass { anchors.fill: parent; gx: wifiPopGlass.ctx; cornerR: Math.min(26, 8 + 18 * wifiPop.t); thickness: 22; shadowAmt: 0; flatInner: 1 }
+                    GGlass { anchors.fill: parent; gx: wifiPopGlass.ctx; cornerR: Math.min(26, 8 + 18 * wifiPop.t); thickness: 22; shadowAmt: 0; flatInner: 1; flatLight: 1 }
                     MenuBorder { z: 2; anchors.fill: parent; cornerR: Math.min(26, 8 + 18 * wifiPop.t); dark: wifiPopGlass.ctx.dark; tint: wifiPopGlass.ctx.borderTint; amount: 1 }   // same border as the top-bar menus
                     MouseArea { anchors.fill: parent }          // swallow clicks on empty glass so the popover doesn't close
 
@@ -8380,7 +8384,7 @@ Scope {
                     }
 
                     PopGlassCtx { id: btPopGlass; pop: btPop; frame: ui; source: ui.glassSrc; fullW: btPop.fullW; fullH: btPop.fullH }
-                    GGlass { anchors.fill: parent; gx: btPopGlass.ctx; cornerR: Math.min(26, 8 + 18 * btPop.t); thickness: 22; shadowAmt: 0; flatInner: 1 }
+                    GGlass { anchors.fill: parent; gx: btPopGlass.ctx; cornerR: Math.min(26, 8 + 18 * btPop.t); thickness: 22; shadowAmt: 0; flatInner: 1; flatLight: 1 }
                     MenuBorder { z: 2; anchors.fill: parent; cornerR: Math.min(26, 8 + 18 * btPop.t); dark: btPopGlass.ctx.dark; tint: btPopGlass.ctx.borderTint; amount: 1 }   // same border as the top-bar menus
                     MouseArea { anchors.fill: parent }
 
@@ -8421,6 +8425,7 @@ Scope {
                         liquid: root.liquidOf(zone)
                         dark: root.effDark
                         bx: cal.x; by: cal.y
+                        flatLight: 1        // even lighting, as on macOS
                         cornerR: 24
                         tint: root.tintOf(zone)
                         thickness: 22
@@ -9067,7 +9072,7 @@ Scope {
                         x: -12; y: -12
                         width: cc.width + 24; height: cc.height + 24
                         sourceComponent: Item {
-                            GGlass { anchors.fill: parent; gx: ccg; cornerR: 24; thickness: 26; strengthMul: 1.0; shadowAmt: 0.6 }
+                            GGlass { anchors.fill: parent; gx: ccg; cornerR: 24; thickness: 26; strengthMul: 1.0; shadowAmt: 0.6; flatLight: 1 }
                             CornerBorder { z: 2; anchors.fill: parent; cornerR: 24; dark: ccg.dark; tint: root.menuBorderColor; amount: ccg.borderAmount; lineW: 0.8 }
                         }
                     }
@@ -9082,7 +9087,7 @@ Scope {
                         opacity: shown ? 1 : 0
                         visible: opacity > 0.01
                         Behavior on opacity { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
-                        GGlass { visible: root.ccStyle !== "macos"; anchors.fill: parent; gx: ccg; cornerR: 26; thickness: 22; shadowAmt: 0.45 }
+                        GGlass { visible: root.ccStyle !== "macos"; anchors.fill: parent; gx: ccg; cornerR: 26; thickness: 22; shadowAmt: 0.45; flatLight: 1 }
                         CornerBorder { visible: root.ccStyle !== "macos"; z: 2; anchors.fill: parent; cornerR: 26; dark: ccg.dark; tint: ccg.borderTint; amount: ccg.borderAmount; lineW: 0.8 }
                         MouseArea { anchors.fill: parent }
                         Loader {
@@ -9104,7 +9109,7 @@ Scope {
                         opacity: shown ? 1 : 0
                         visible: opacity > 0.01
                         Behavior on opacity { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
-                        GGlass { visible: root.ccStyle !== "macos"; anchors.fill: parent; gx: ccg; cornerR: 26; thickness: 22; shadowAmt: 0.45 }
+                        GGlass { visible: root.ccStyle !== "macos"; anchors.fill: parent; gx: ccg; cornerR: 26; thickness: 22; shadowAmt: 0.45; flatLight: 1 }
                         CornerBorder { visible: root.ccStyle !== "macos"; z: 2; anchors.fill: parent; cornerR: 26; dark: ccg.dark; tint: ccg.borderTint; amount: ccg.borderAmount; lineW: 0.8 }
                         MouseArea { anchors.fill: parent }
                         Loader {
