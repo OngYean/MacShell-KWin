@@ -50,6 +50,8 @@ These handoffs let an agent start from the repository without access to the orig
 
 - [`31-notif-swipe-tests.md`](31-notif-swipe-tests.md) — on `pending-test` (2026-11-27): a notification popup can be swiped off to the right (pointer drag or two-finger touchpad swipe) to dismiss it (F29). The change, limits and test plan.
 
+- [`32-flat-context-menu-tests.md`](32-flat-context-menu-tests.md) — on `pending-test` (2026-12-02): the Dock's and the desktop's right-click menus get one flat tint and an even rim instead of a gradient, as on macOS (F30). The change, limits and test plan.
+
 - [`22-install-pkgbuild-tests.md`](22-install-pkgbuild-tests.md) — on `pending-test` (2026-11-16): installing without Nix (F18): top-level CMake install rules, `install.sh`'s KDE Plasma mode and `--uninstall`, `packaging/arch/PKGBUILD`, `macshell-session autostart`. What was and was not verified, decisions and test plan.
 
 - [`23-apple-menu-tests.md`](23-apple-menu-tests.md) — on `pending-test` (2026-11-16): the top-left menu's items can be arranged, removed, given a command of their own and added to (F19); Recent Items and Force Quit are new. How it works, limits and test plan.
