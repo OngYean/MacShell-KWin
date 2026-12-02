@@ -789,6 +789,7 @@ Scope {
                     tintK: root.tintK
                     frozen: false
                     dark: root.darkMode
+                    flat: true
                     k: menuScale
                     radius: 16 * k
                     tailW: 0

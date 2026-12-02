@@ -6727,6 +6727,7 @@ Scope {
                     tintK: root.tipsTintK
                     frozen: ui.menuOpen      // the menu's glass stops updating while it is open
                     dark: root.darkMode
+                    flat: true
                     k: root.labelK
                     radius: 16 * k
                     tailW: 24 * k

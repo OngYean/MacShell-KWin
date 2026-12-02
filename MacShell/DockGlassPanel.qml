@@ -40,6 +40,8 @@ Item {
     property real tailTipR: 3
     property real tailX: width / 2       // centre of the tail along the body (clamped inside the corners by the outline itself)
     property real blurAmount: 0.85       // 0..1 of the 64 px blur kernel: "very blurred"
+    // true (right-click menus): one flat tint and an even rim, like a macOS menu; false: the hover label's top-lit gradient
+    property bool flat: false
 
     default property alias content: body.data
 
@@ -59,7 +61,7 @@ Item {
     property real capSx: 1
     property real capSy: 1
     // everything that changes the picture: any of these repaints the canvases
-    readonly property string shapeKey: [width, bodyH, tailW, tailH, tailTipR, tailX, radius, dark, live, kwinBlur, tintK, k].join("|")
+    readonly property string shapeKey: [width, bodyH, tailW, tailH, tailTipR, tailX, radius, dark, live, kwinBlur, tintK, k, flat].join("|")
 
     function syncPos() {
         if (!gp.backdrop || gp.hold) return;
@@ -213,8 +215,11 @@ Item {
                 g.addColorStop(0, seeThrough ? "rgba(255,255,255," + al(0.44) : "rgb(246,246,249)");
                 g.addColorStop(1, seeThrough ? "rgba(255,255,255," + al(0.36) : "rgb(236,236,241)");
             }
+            // flat: the midpoint of the gradient above, so the menu keeps the same overall weight
+            var flatFill = gp.dark ? (seeThrough ? "rgba(43,43,48," + al(0.54) : "rgb(44,44,48)")
+                                   : (seeThrough ? "rgba(255,255,255," + al(0.40) : "rgb(241,241,245)"));
             outline();
-            ctx.fillStyle = g;
+            ctx.fillStyle = gp.flat ? flatFill : g;
             ctx.fill();
 
             // specular rim, inside the edge: bright along the top and bottom, only a whisper down the sides
@@ -235,7 +240,8 @@ Item {
             }
             outline();
             ctx.lineWidth = 2;
-            ctx.strokeStyle = rg;
+            // flat: one even hairline all round, no brighter top edge
+            ctx.strokeStyle = gp.flat ? (gp.dark ? "rgba(255,255,255,0.15)" : "rgba(255,255,255,0.25)") : rg;
             ctx.stroke();
             ctx.restore();
         }
