@@ -217,7 +217,7 @@ Item {
             }
             // flat: the midpoint of the gradient above, so the menu keeps the same overall weight
             var flatFill = gp.dark ? (seeThrough ? "rgba(43,43,48," + al(0.54) : "rgb(44,44,48)")
-                                   : (seeThrough ? "rgba(255,255,255," + al(0.40) : "rgb(241,241,245)"));
+                                   : (seeThrough ? "rgba(255,255,255," + al(0.40) : "rgb(241,241,245)");
             outline();
             ctx.fillStyle = gp.flat ? flatFill : g;
             ctx.fill();
