@@ -150,6 +150,10 @@ Compared with [0-ss/MacShell](https://github.com/0-ss/MacShell) at commit
 - **Swiping a notification popup away dismisses it.** Drag a popup to the right, or swipe it with two fingers on a
   touchpad: past a third of its width, or flicked, it flies off the screen and goes away as with its close button
   (it stays in the notification centre); otherwise it springs back (also on Hyprland). Not yet tested.
+- **Reverse scrolling on controls** (Settings → Menu Bar, off by default): scrolling down over a control raises it
+  instead of lowering it, for all of them at once: the Control Center's Sound and Display tiles, the popover
+  sliders, and the menu bar's volume, brightness, keyboard-layout and workspace items (also on Hyprland). Not yet
+  tested.
 - **Tests**: a fake bridge for trying the interface without KWin, a smoke test against a headless KWin, shell-script
   tests and GitHub Actions CI.
 
