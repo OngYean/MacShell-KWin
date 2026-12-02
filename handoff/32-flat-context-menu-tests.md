@@ -8,6 +8,7 @@
 | --- | --- | --- |
 | F30 | change context menu's aesthetics so that it 1:1 matches that of macOS's; in particular, the semialpha background should be of a single color instead of slight gradient | change written, untested |
 | F31 | make the top-bar dropdown menus flat too | change written, untested (see [below](#f31-top-bar-dropdown-menus)) |
+| F32 | make the popovers flat too, just make sure the design matches apple's latest macOS | change written, untested (see [below](#f32-top-bar-popovers)) |
 
 ## The change
 
@@ -58,3 +59,25 @@ The change:
 3. Right-click a tray icon → its menu is flat in the same way.
 4. Open Wi-Fi, the Control Center and Spotlight → they still have their lighter top and top-left rim (unchanged on purpose).
 5. Glass everywhere (bar, Dock, widgets) still renders: no black or missing panels.
+
+## F32: top-bar popovers
+
+**State: written as a `wip` commit on `pending-test`. qmllint shows no new findings in `MacBar.qml`; not run in Plasma or Hyprland. The shader is the F31 one, so no new `.qsb`.**
+
+`MacBar.qml`: `GGlass` gets the same `flatLight` property as `LGlass` (default 0) and passes it to the shader. `flatLight: 1` is set on:
+
+- `GGlass`: sound (`volPop`), Wi-Fi (`wifiPop`), Bluetooth (`btPop`), the notification centre (`notifPop`), the Control Center's macOS-style background slab and its Wi-Fi / Bluetooth pages (non-macOS style)
+- `LGlass`: keyboard layout (`kbPop`) and calendar (`cal`)
+
+None of these had a dark gradient overlay, and their non-Liquid fallbacks (KWin blur, plain) were already one flat colour, so the shader's top sheen and directional rim were all that needed changing.
+
+Not changed: the Control Center's tiles, pills and buttons (each is its own small glass slab), Spotlight (its dark `veil` overlay is still a gradient), the OSD, the window switcher, the wallpaper picker, the notification popups and the menu bar strip.
+
+**"Matches Apple's latest macOS":** I could not check this against a real Tahoe screen. My attempt to screenshot Control Center on the macOS dev box was stopped on a permission prompt, and Apple publishes no measurements for these panels. What was changed is the even lighting asked for. Corner radius (26), padding, blur strength and tile looks were left as they were. A side-by-side screenshot with macOS 26 is the way to find the rest.
+
+### Test plan (Plasma; Hyprland the same)
+
+1. Open each popover from the bar (sound, Wi-Fi, Bluetooth, keyboard layout, calendar/clock, notification bell), in light and dark appearance → evenly lit top to bottom; the edge is the same brightness all round.
+2. Open the Control Center with `"ccStyle": "tiles"` (the default) and with `"ccStyle": "macos"` in `~/.config/macbar/settings.json` (no Settings switch exists; restart MacShell after editing); open its Wi-Fi and Bluetooth pages → the background and pages are evenly lit; the tiles look as before.
+3. Spotlight and the volume / brightness OSD → unchanged.
+4. Repeat 1 with the panels set to KWin blur (Appearance → Panels) → no change from before (those panes were already flat).
