@@ -7,6 +7,7 @@
 | ID | Request (user's words) | Status |
 | --- | --- | --- |
 | F30 | change context menu's aesthetics so that it 1:1 matches that of macOS's; in particular, the semialpha background should be of a single color instead of slight gradient | change written, untested |
+| F31 | make the top-bar dropdown menus flat too | change written, untested (see [below](#f31-top-bar-dropdown-menus)) |
 
 ## The change
 
@@ -30,3 +31,30 @@
 3. Repeat 1 with each Dock style (Appearance → Panels: Liquid Glass, KWin blur, Normal Blur) → flat in each; with Normal Blur the menu is opaque.
 4. Hover a Dock icon → the hover label still has its gradient (unchanged on purpose).
 5. Compare with a macOS menu side by side, if possible, and note any difference in colour, edge, highlight, spacing or corner radius.
+
+## F31: top-bar dropdown menus
+
+**State: written as a `wip` commit on `pending-test`. The shader compiles with `qsb --qt6` 6.12.1 (all six targets); qmllint shows no new findings in `MacBar.qml`; not run in Plasma or Hyprland.**
+
+These menus are Liquid Glass drawn by `MacShell/liquidglass.frag`, not `DockGlassPanel`. They had three things that were not flat:
+
+1. a "soft top sheen" in the shader that made the top of every glass panel lighter (light and dark mode)
+2. a specular rim and border line lit from the top left (brighter at the top)
+3. in dark mode, a dark overlay `Rectangle` that ran from `rgb(56,56,62)` at the top to `rgb(30,30,34)` at the bottom
+
+The change:
+
+- **Shader:** a new uniform `flatLight`, appended last after `flatInner` (unset = 0, so every other glass panel is unchanged). At 1 it drops the top sheen and uses the average of the directional terms all round: `spec` → 0.4 (the edge average of the old term), the border line's lit-side factor → 0.5.
+- **`MacShell/liquidglass.frag.qsb` rebuilt** with `qsb --qt6` from PySide6-Addons 6.12.1, because the Nix setup does not install `qtshadertools` and the shell then copies this file. Before the edit, a rebuild of the old source had the same uniforms and code as the committed file; only the compiler version differed.
+- **`MacBar.qml`:** `LGlass` gets `flatLight` (default 0) and passes it to the shader; `flatLight: 1` on `menuPop` (Apple menu, app and global menus), its submenus (`sub`) and `trayPop` (tray icon menus). Both dark overlays are now one colour, `rgba(43,43,48,0.36)`, the gradient's midpoint.
+- Not changed: the popovers (Wi-Fi, Bluetooth, audio, calendar, Control Center, notifications, Spotlight, OSD), MacLock's own shader copy, `MenuBorder`.
+
+**If the glass looks wrong everywhere after this** (black or missing panels): the shell probably loaded a stale or mismatched `.qsb`. Check that `~/.config/macbar/liquidglass.frag.qsb` (and the Dock's copy) matches the shipped one (the shell copies it at every start when no `qsb` is in `PATH`) and look for `[macbar-glass]` lines in the log.
+
+### Test plan (Plasma; Hyprland the same)
+
+1. Open the Apple menu, then File/Edit of an app with a global menu, in light and in dark appearance → the menu is evenly tinted top to bottom; the edge line is the same brightness all round (no brighter top-left).
+2. Hover an entry with a submenu → the submenu looks the same as its parent menu.
+3. Right-click a tray icon → its menu is flat in the same way.
+4. Open Wi-Fi, the Control Center and Spotlight → they still have their lighter top and top-left rim (unchanged on purpose).
+5. Glass everywhere (bar, Dock, widgets) still renders: no black or missing panels.
