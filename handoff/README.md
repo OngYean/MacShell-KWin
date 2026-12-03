@@ -55,6 +55,7 @@ These handoffs let an agent start from the repository without access to the orig
 - [`33-reverse-control-scroll-tests.md`](33-reverse-control-scroll-tests.md) — on `pending-test` (2026-12-02): a Settings → Menu Bar switch reverses the scroll direction of every scrollable control (volume, brightness, keyboard layout, workspaces) at once (F33). The change, limits and test plan.
 
 - [`34-state-settings-tests.md`](34-state-settings-tests.md) — on `pending-test` (2026-12-03): MacShell writes every setting to `~/.local/state` and reads `~/.config` underneath as a declared (Nix) layer, the state copy winning key by key; only keys changed from their declared value or default are saved (F34). **Supersedes the `~/.config/mac*` paths in older briefs**: read them as `~/.local/state/mac*` for writes. The rule, change, limits and test plan.
+- [`35-layered-state-save-race.md`](35-layered-state-save-race.md) — on `pending-test` (2026-12-03): fixes a startup race where `LayeredJson` could load stale state over an early save (reported as Dock pins resetting); fixes the same async-read ordering issue when notes/reminders seed state from declared files. Validation pending; Plasma runtime test still needed.
 
 - [`22-install-pkgbuild-tests.md`](22-install-pkgbuild-tests.md) — on `pending-test` (2026-11-16): installing without Nix (F18): top-level CMake install rules, `install.sh`'s KDE Plasma mode and `--uninstall`, `packaging/arch/PKGBUILD`, `macshell-session autostart`. What was and was not verified, decisions and test plan.
 
@@ -64,11 +65,16 @@ These handoffs let an agent start from the repository without access to the orig
 
 - [`25-optional-features-tests.md`](25-optional-features-tests.md) — on `pending-test` (2026-11-17): optional programs (kdialog, cliphist, …) as a choice in every way of installing (F25): `programs.macshell.features.*` in the Home Manager module, described `optdepends` in the PKGBUILD, questions in `install.sh`. The feature list, decisions and test plan.
 
+## Update (2026-12-03, branch `pending-test`)
+
+The user reported that Dock pins reset on reload after F34. Found and fixed a startup read/save race in the shared `LayeredJson.qml`, so the fix covers all settings using it. Also fixed notes/reminders seeding from `~/.config` before their declared-file read completes. See [`35`](35-layered-state-save-race.md). Validation pending; do not treat as Plasma-tested.
+
 ## Update (2026-11-17, second, branch `pending-test`)
 
 The user asked for the optional dependencies to be a choice in every packaging route. It is F25 in [`25-optional-features-tests.md`](25-optional-features-tests.md). Written, pushed as `wip` commits, untested; the Nix module has not been evaluated anywhere.
 
 What changed for anyone reading older briefs:
+
 - A new optional program goes into three lists: `features` in `nix/home-manager.nix`, `optdepends` in the PKGBUILD and `kde_features` in `install.sh`. `sh nix/test-install.sh` fails when they disagree.
 - `install.sh`'s KDE part now installs distribution packages, but only those of the optional features the user says yes to. Older briefs that say it installs none predate this.
 - `file` is no longer on the Nix wrapper's `PATH` ([`20`](20-dock-folders-tests.md) said it was): it is the switch `features.fileIcons`, on by default.
@@ -78,6 +84,7 @@ What changed for anyone reading older briefs:
 The user tested the branch in Plasma and sent seven items. They are F20 to F24, B15 and B16 in [`24-plasma-report-3.md`](24-plasma-report-3.md). Written, pushed as `wip` commits, untested.
 
 What changed for anyone reading older briefs:
+
 - The report shows that MacLock as KDE's lock screen, Magic Lamp into the Dock (window cells included), the folder stack and Recent Items run in Plasma. The briefs that say "nothing has run in Plasma" for those ([`13`](13-magic-lamp-tests.md), [`18`](18-lock-screen-tests.md), [`20`](20-dock-folders-tests.md), [`23`](23-apple-menu-tests.md)) predate it; their numbered tests have still not been reported one by one.
 - The folder stack is a fan drawn by its own item in `MacDock.qml` (`fan`, `ui.menuFan`), not tiles in the menu's bubble.
 - MacShell now writes to a file KDE owns, `kscreenlockerrc` (the lock wallpaper), through `MacShell/assets/lock-wallpaper.sh`, and only while MacLock is KDE's lock screen.
@@ -88,6 +95,7 @@ What changed for anyone reading older briefs:
 The user asked for a customizable top-left menu with Recent Items and Force Quit. It is F19 in [`23-apple-menu-tests.md`](23-apple-menu-tests.md). Written, pushed as `wip` commits, untested.
 
 What changed for anyone reading older briefs:
+
 - The Apple menu is no longer a fixed list in `menuModelFor`: it is built from `appleMenuItems` (`MacShell/AppleMenu.js`). A new built-in item needs an id in `AppleMenu.builtin`, a name in `AppleMenu.names` and a case in `appleItem()` in `MacBar.qml`.
 - `setAppleMenu()` asks for the save itself: the bar's settings signature is `String(value)` per key, which cannot see a change inside a list of objects.
 - `runEntry()` in `MacBar.qml` now records the application in `recentApps`.
@@ -97,6 +105,7 @@ What changed for anyone reading older briefs:
 The user asked for the install script to fit the port, and for a PKGBUILD. It is F18 in [`22-install-pkgbuild-tests.md`](22-install-pkgbuild-tests.md). Written, pushed as `wip` commits, untested on Linux.
 
 What changed for anyone reading older briefs:
+
 - `install.sh` is no longer only the Hyprland installer: in a Plasma session (or with `--kde`) it installs this port through the new top-level `CMakeLists.txt`. Older briefs that say "do not run install.sh on Plasma" mean the Hyprland part, which is still below the new block.
 - A file added to what gets installed outside Nix goes into `CMakeLists.txt` and into `kde_files` in `install.sh`; `sh nix/test-install.sh` fails when they disagree. `flake.nix` has its own install phase.
 - `nix/macshell.sh` no longer fails without `MACSHELL_CONFIG`: it looks in `../share/macshell/shell` beside itself.
@@ -112,6 +121,7 @@ The user asked for an option that toggles KWin's Peek at Desktop when the deskto
 The user asked for folders in the Dock that open like a macOS stack. It is F16 in [`20-dock-folders-tests.md`](20-dock-folders-tests.md). Written, pushed as `wip` commits and untested.
 
 What changed for anyone reading older briefs:
+
 - `~/.config/macdock/pinned.json` now holds folders too: an entry that starts with `/` (`MacShell/DockFolders.js`). Code that walks `pinned` must leave entries it does not know in place.
 - The Dock's right-click bubble is a `Flow`, and its model has a third kind of entry, `tile` (an icon over a name), beside `item` and `sep`. `ui.openMenu(cell, model)` opens the bubble with any model.
 - New IPC target `dock` (`pinFolder <path>`), and a KIO service menu installed by the `macshell` package (`nix/macshell-pin-folder.desktop`). The package's wrapper adds `file` to `PATH`.
@@ -121,6 +131,7 @@ What changed for anyone reading older briefs:
 The user reported the Quickshell process at 700 MB+ and asked for the cheap fixes. It is B14 in [`19-memory-report.md`](19-memory-report.md), which lists the causes found in the code and what was and was not changed. Nothing was measured. The brief also corrects one thing the user was first told: closed overlay windows do not keep their textures (Quickshell destroys a hidden layer-shell window).
 
 What changed for anyone reading older briefs:
+
 - Every wallpaper Image decodes at `hub.wallpaperSize(screenName)` (`shell.qml`). A new Image that shows the wallpaper must use it too, or it costs another screen-sized copy; `node nix/test-wallpaper-size.js` checks the existing ones.
 - Under KWin the bar's window is short while nothing is below the bar. Anything new that draws below the bar inside that window has to be added to `ui.below` in `MacBar.qml`, and must size itself from `ui.tallH`, not `ui.height`.
 - Under KWin the app switcher, wallpaper picker, OSD and Spotlight load their glass backdrop when they open (`warmBackdrops`).
@@ -132,6 +143,7 @@ CI still does not run. Next: measure before and after and run the checks in [`19
 The user asked to theme Plasma's lock screen with MacLock, replacing Plasma's lock screen only if needed. It is F15 in [`18-lock-screen-tests.md`](18-lock-screen-tests.md). KDE's locker is not replaced: KWin has no `ext-session-lock`, so MacLock cannot lock a Plasma session itself, and swapping KDE's greeter binary was rejected as unsafe. Instead MacLock's UI is packaged as the lock screen of a Plasma/Shell package (`com.macshell.lock`, `packages.macshell-lock`), which KDE's locker loads when `programs.macshell.lockScreen = true` sets `PLASMA_DEFAULT_SHELL`. The option is off by default.
 
 What changed for anyone reading older briefs:
+
 - `MacLock/LockScreen.qml` no longer imports Quickshell. Its session-specific parts are in `Host.qml`, `Run.qml` and `JsonFile.qml`, with a KDE copy of each in `MacLock/kde/ui/`. This also changed the Hyprland path, which has no test machine.
 - "KDE's lock screen is used" (briefs [`00`](00-project-state.md), [`05`](05-kwin-port.md)) still holds for the locker; only the screen it draws can now be MacLock's.
 - New test: `sh nix/test-lock-screen.sh` (Qt's `qml` tool, offscreen), run by CI as an informational step.
@@ -151,6 +163,7 @@ Also that day: the Dock's hover labels and right-click menu got their own row un
 The user tested again and reported five bugs and three requests; [`16-blur-panels-report.md`](16-blur-panels-report.md) has them. Seven have code and one (the yellow tint with KWin's blur, B10) has a source-based diagnosis and three checks to run, with no code change. It is committed on `pending-test` (`0ed468c` to `329d6df`, then two docs commits) and pushed. Checked locally with `qmllint` (syntax) and `node nix/test-panel-look.js`; nothing has run in Plasma.
 
 What changed for anyone reading older briefs:
+
 - "Use KWin's blur" is no longer one switch. Each panel has its own blur choice and its own transparency under Settings → Appearance → Panels (`panelBlur`, `panelTint` in `~/.config/macdock/settings.json`; `hub.kwinBlurFor(zone)`, `hub.panelTint(zone)`). [`11`](11-kwin-blur-tests.md) describes the mechanism, which is otherwise unchanged; its "Following moves" paragraph is superseded by B8 in [`16`](16-blur-panels-report.md).
 - `minimizedSnapshots` is gone: "Show window previews" (`showThumbs`) covers minimized-window pictures on KDE.
 
@@ -173,6 +186,7 @@ Branches: `main` (`d53665e`) ← `kwin-plasma-fixes` ← `fork-credits-readme` �
 Committed straight to `pending-test`, on top of `kwin-magic-lamp`, so it is in no feature branch: the menu bar's icons stay sharp at any UI scale (test plan: [`14`](14-sharp-bar-icons-tests.md)). They were Canvas bitmaps stretched by the bar's `scale:` transforms, and Qt's Canvas didn't repaint on display-scale changes. Not run in Plasma or CI.
 
 CI on `pending-test` passes at `3abdc32` (run `41991523455`). The Home Manager check had failed since `904342a`, on every branch, because Home Manager's `master` now stores `ExecStart` as a list. The check now takes both forms (`3abdc32`), and reports nix's own error in an annotation (`6917f87`). `kwin-magic-lamp` lacks both fixes, so its CI stays red. What the run shows:
+
 - the bridge builds and links with the generated layer-shell code;
 - against headless KWin 6.8.2, `--check` reports `icon_anchors=1`, and **KWin reports the rectangle the bridge registered as KWrite's `iconGeometry`**;
 - the real bridge's messages, `iconAnchors` included, match the protocol;
@@ -188,6 +202,7 @@ On the Plasma host, test from `pending-test`, in this order: [`08`](08-plasma-fi
 Branches: `main` (`d53665e`) ← `kwin-plasma-fixes` (`701c526`) ← `fork-credits-readme` (`2644f5c`) ← `kwin-replace-wallpaper-splash`. The new branch is the newest and contains everything. Nothing has been merged into `main` since.
 
 On 2026-11-05 the user decided that MacShell should run **without `plasmashell` by default**, for two reasons:
+
 - MacShell's desktop layer takes the clicks meant for Plasma's desktop icons, so the two desktops can't share the screen.
 - MacShell already covers most of the Plasma tray.
 
@@ -201,6 +216,7 @@ The branch adds three features towards that, all written on macOS without Nix, Q
    - Test plan: [`12`](12-replace-default-tests.md).
 
 Validation so far:
+
 - `sh nix/test-macshell-session.sh` passes on macOS `sh` and `dash`.
 - `git diff --check` is clean, and brace balance is unchanged in every edited QML file.
 - qmllint, ShellCheck, Nix evaluation and the build were **not** run locally. The branch was added to the CI triggers so CI runs them on push. Its result: `https://api.github.com/repos/OngYean/MacShell-KWin/actions/runs?branch=kwin-replace-wallpaper-splash`.

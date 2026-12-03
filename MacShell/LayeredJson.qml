@@ -22,13 +22,27 @@ QtObject {
 
     property bool cfgDone: false
     property bool stDone: false
+    property bool savePending: false
+    property var pendingValue: undefined
     function parse(fv) { try { return JSON.parse(fv.text()); } catch (e) { return undefined; } }
     function settle() {
         if (!cfgDone || !stDone) return;
+        if (savePending) {
+            mutable = Layers.diff(declared, pendingValue, defaults);
+            stateFile.setText(JSON.stringify(mutable, null, 2));
+            savePending = false;
+            pendingValue = undefined;
+            return;
+        }
         if (declared === undefined && mutable === undefined) loadFailed();
         else loaded(Layers.merge(declared, mutable));
     }
     function save(value) {
+        if (!cfgDone || !stDone) {
+            pendingValue = value;
+            savePending = true;
+            return;
+        }
         mutable = Layers.diff(declared, value, defaults);
         stateFile.setText(JSON.stringify(mutable, null, 2));     // FileView creates the folder and writes atomically
     }
