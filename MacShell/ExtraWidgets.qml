@@ -57,14 +57,20 @@ Item {
         stateFile.setText(declaredFile.text() || fallback);
     }
     FileView { id: notesDecl; path: root.declDir + "/notes.md"; blockAllReads: true; printErrors: false
+               Component.onCompleted: reload()
                onLoaded: { root.notesDeclReady = true; root.seedText(notesFile, notesDecl, root.notesStateMissing, root.notesDeclReady, "# Notes\n\nWrite anything here — it shows up on the desktop.\nOpen this file from the Notes widget.\n"); }
                onLoadFailed: { root.notesDeclReady = true; root.seedText(notesFile, notesDecl, root.notesStateMissing, root.notesDeclReady, "# Notes\n\nWrite anything here — it shows up on the desktop.\nOpen this file from the Notes widget.\n"); } }
     FileView { id: remDecl; path: root.declDir + "/reminders.md"; blockAllReads: true; printErrors: false
+               Component.onCompleted: reload()
                onLoaded: { root.remindersDeclReady = true; root.seedText(remFile, remDecl, root.remindersStateMissing, root.remindersDeclReady, "- [ ] Try the new widgets\n- [x] Install MacShell\n- [ ] Click a circle to tick it off\n"); }
                onLoadFailed: { root.remindersDeclReady = true; root.seedText(remFile, remDecl, root.remindersStateMissing, root.remindersDeclReady, "- [ ] Try the new widgets\n- [x] Install MacShell\n- [ ] Click a circle to tick it off\n"); } }
-    FileView { id: notesFile; path: root.cfgDir + "/notes.md"; watchChanges: true; printErrors: false; onFileChanged: reload()
+    FileView { id: notesFile; path: root.cfgDir + "/notes.md"; watchChanges: true; printErrors: false
+               Component.onCompleted: reload()
+               onFileChanged: reload()
                onLoadFailed: { root.notesStateMissing = true; root.seedText(notesFile, notesDecl, true, root.notesDeclReady, "# Notes\n\nWrite anything here — it shows up on the desktop.\nOpen this file from the Notes widget.\n"); } }
-    FileView { id: remFile; path: root.cfgDir + "/reminders.md"; watchChanges: true; printErrors: false; onFileChanged: reload()
+    FileView { id: remFile; path: root.cfgDir + "/reminders.md"; watchChanges: true; printErrors: false
+               Component.onCompleted: reload()
+               onFileChanged: reload()
                onLoadFailed: { root.remindersStateMissing = true; root.seedText(remFile, remDecl, true, root.remindersDeclReady, "- [ ] Try the new widgets\n- [x] Install MacShell\n- [ ] Click a circle to tick it off\n"); } }
     readonly property string notesText: notesFile.loaded ? notesFile.text() : ""
     readonly property var reminders: {

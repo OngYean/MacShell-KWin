@@ -55,7 +55,7 @@ These handoffs let an agent start from the repository without access to the orig
 - [`33-reverse-control-scroll-tests.md`](33-reverse-control-scroll-tests.md) — on `pending-test` (2026-12-02): a Settings → Menu Bar switch reverses the scroll direction of every scrollable control (volume, brightness, keyboard layout, workspaces) at once (F33). The change, limits and test plan.
 
 - [`34-state-settings-tests.md`](34-state-settings-tests.md) — on `pending-test` (2026-12-03): MacShell writes every setting to `~/.local/state` and reads `~/.config` underneath as a declared (Nix) layer, the state copy winning key by key; only keys changed from their declared value or default are saved (F34). **Supersedes the `~/.config/mac*` paths in older briefs**: read them as `~/.local/state/mac*` for writes. The rule, change, limits and test plan.
-- [`35-layered-state-save-race.md`](35-layered-state-save-race.md) — on `pending-test` (2026-12-03): fixes a startup race where `LayeredJson` could load stale state over an early save (reported as Dock pins resetting); fixes the same async-read ordering issue when notes/reminders seed state from declared files. Validation pending; Plasma runtime test still needed.
+- [`35-layered-state-save-race.md`](35-layered-state-save-race.md) — on `pending-test` (2026-12-03): follow-up to the Dock pins being ignored from both config and state. `FileView`s in `LayeredJson.qml` and `ExtraWidgets.qml` now explicitly start their reads; the earlier deferred-save race fix is retained. Validation pending; Plasma runtime test still needed.
 
 - [`22-install-pkgbuild-tests.md`](22-install-pkgbuild-tests.md) — on `pending-test` (2026-11-16): installing without Nix (F18): top-level CMake install rules, `install.sh`'s KDE Plasma mode and `--uninstall`, `packaging/arch/PKGBUILD`, `macshell-session autostart`. What was and was not verified, decisions and test plan.
 
@@ -67,7 +67,7 @@ These handoffs let an agent start from the repository without access to the orig
 
 ## Update (2026-12-03, branch `pending-test`)
 
-The user reported that Dock pins reset on reload after F34. Found and fixed a startup read/save race in the shared `LayeredJson.qml`, so the fix covers all settings using it. Also fixed notes/reminders seeding from `~/.config` before their declared-file read completes. See [`35`](35-layered-state-save-race.md). Validation pending; do not treat as Plasma-tested.
+The user reported that Dock pins reset on reload after F34, and then confirmed valid-looking `pinned.json` files in both the config and state locations were ignored. The actual cause found was that the `FileView`s did not explicitly start their initial reads. Added component-completion `reload()` calls to the layered JSON and notes/reminders file views; retained the separate deferred-save race fix. See [`35`](35-layered-state-save-race.md). Validation pending; do not treat as Plasma-tested.
 
 ## Update (2026-11-17, second, branch `pending-test`)
 
