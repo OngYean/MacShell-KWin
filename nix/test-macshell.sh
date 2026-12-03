@@ -8,10 +8,11 @@ here=$(cd "$(dirname "$0")" && pwd)
 script="$here/macshell.sh"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
-mkdir -p "$work/bin" "$work/home/.config/macdock"
+mkdir -p "$work/bin" "$work/home/.config/macdock" "$work/home/.local/state/macdock"
 printf '#!/bin/sh\necho "qs $* [df=${QML_DISABLE_DISTANCEFIELD-unset}]"\n' > "$work/bin/qs"
 chmod +x "$work/bin/qs"
 settings="$work/home/.config/macdock/settings.json"
+state="$work/home/.local/state/macdock/settings.json"
 
 run() { PATH="$work/bin" HOME="$work/home" MACSHELL_CONFIG=/cfg /bin/sh "$script" "$@"; }
 check() { # name, expected, actual
@@ -26,3 +27,15 @@ printf '{\n  "iconSize": 52,\n  "nativeText": true,\n  "accent": "#0a84ff"\n}\n'
 check "setting on: the system's rasterizer" "qs -p /cfg [df=1]" "$(run)"
 check "an empty variable forces Qt's rendering" "qs -p /cfg [df=unset]" "$(QML_DISABLE_DISTANCEFIELD='' run)"
 check "ipc is passed through untouched" "qs ipc -p /cfg call spotlight toggle [df=unset]" "$(run ipc call spotlight toggle)"
+
+# the shell's own settings (~/.local/state) win over the declared file (~/.config), which may be compact JSON from Nix
+printf '{"iconSize":52,"nativeText":true}' > "$settings"
+check "declared by Nix (compact, no newline): on" "qs -p /cfg [df=1]" "$(run)"
+printf '{\n  "nativeText": false\n}\n' > "$state"
+check "changed in the shell: the state file wins" "qs -p /cfg [df=unset]" "$(run)"
+rm "$settings"
+printf '{\n  "nativeText": true\n}\n' > "$state"
+check "only a state file" "qs -p /cfg [df=1]" "$(run)"
+printf '{\n  "iconSize": 64\n}\n' > "$state"
+printf '{"nativeText":true}' > "$settings"
+check "state file without the key: the declared value" "qs -p /cfg [df=1]" "$(run)"

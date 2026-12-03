@@ -45,6 +45,7 @@ jobs:
           node nix/test-wallpaper-size.js
           node nix/test-dock-folders.js
           node nix/test-apple-menu.js
+          node nix/test-layered-json.js
           sh nix/test-install.sh
           sh nix/test-lock-wallpaper.sh
           python3 kwin-bridge/fake-bridge.py --selftest
