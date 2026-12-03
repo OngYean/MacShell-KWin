@@ -35,8 +35,9 @@ esac
 cur=$(awww query 2>/dev/null | sed -n 's/.*image: //p' | head -n1)
 if [ "$cur" != "$img" ]; then
     # a video wallpaper was playing: drop its state first (its supervisor then stops restarting it), then stop it for real
-    if [ -f "$HOME/.config/macshell/wallpaper-video" ] || pgrep -x mpvpaper >/dev/null; then
-        rm -f "$HOME/.config/macshell/wallpaper-video" "$HOME/.config/macshell/wallpaper-video-play" "$HOME/.config/macshell/wallpaper-video-glass"
+    st="${XDG_STATE_HOME:-$HOME/.local/state}/macshell"
+    if [ -f "$st/wallpaper-video" ] || pgrep -x mpvpaper >/dev/null; then
+        rm -f "$st/wallpaper-video" "$st/wallpaper-video-play" "$st/wallpaper-video-glass"
         pkill -CONT -x mpvpaper 2>/dev/null; pkill -TERM -x mpvpaper 2>/dev/null; sleep 0.4; pkill -KILL -x mpvpaper 2>/dev/null
     fi
     awww img "$img" --transition-type fade --transition-duration 1.5 >/dev/null 2>&1

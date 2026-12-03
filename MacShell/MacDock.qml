@@ -2,16 +2,16 @@
 //
 // Part of the combined macbar + macdock shell (see shell.qml). Keep this file, MacBar.qml, shell.qml and
 // liquidglass.frag together in ~/.config/quickshell/macbar/ and run:  qs -c macbar
-// Pins are saved to ~/.config/macdock/pinned.json once you use "Keep in Dock".
+// Pins are saved to ~/.local/state/macdock/pinned.json once you use "Keep in Dock" (until then ~/.config/macdock/pinned.json is used if present).
 //
-// Settings are saved to ~/.config/macdock/settings.json (right-click the dock → Dock Preferences…).
+// Settings are saved to ~/.local/state/macdock/settings.json, over ~/.config/macdock/settings.json (right-click the dock → Dock Preferences…).
 // The settings window is frameless and always opens floating + centred: the shell registers the Hyprland window rule for it
 // itself (registerSettingsRule below), so nothing has to be added to the Hyprland config.
 //
 // Dock style (Dock Preferences → Appearance):
 //   Normal Blur         – the original translucent tint; blur comes from the Hyprland layer rule below.
 //   Apple Liquid Glass  – real-time refraction shader (liquidglass.frag, next to this file). It is compiled
-//                         with `qsb` (package qt6-shadertools) on first use and cached in ~/.config/macdock/.
+//                         with `qsb` (package qt6-shadertools) on first use and cached in ~/.local/state/macdock/.
 //                         The backdrop it refracts is the wallpaper + the live windows behind the Dock;
 //                         set "wallpaperPath" in settings.json if the wallpaper isn't auto-detected.
 //
@@ -62,18 +62,17 @@ Scope {
     property string userName: Quickshell.env("USER") || ""
 
     // ═════ Displays: main display + resolution / refresh, with a macOS-style "keep or revert" safety net ═════
-    property var displays: ({ primary: "", modes: {} })      // saved in ~/.config/macshell/displays.json
+    property var displays: ({ primary: "", modes: {} })      // saved in ~/.local/state/macshell/displays.json
     property var monList: []                                  // hyprctl monitors (live)
     property string pendingOut: ""                            // a mode change waiting for "Keep"
     property string pendingPrev: ""
     property int revertLeft: 0
-    FileView {
+    LayeredJson {
         id: dispFile
-        path: Quickshell.env("HOME") + "/.config/macshell/displays.json"
-        printErrors: false
-        onLoaded: { try { root.displays = JSON.parse(text()); } catch (e) {} root.applySavedModes(); }
+        rel: "macshell/displays.json"
+        onLoaded: o => { if (o && typeof o === "object") root.displays = o; root.applySavedModes(); }
     }
-    function saveDisplays() { dispFile.setText(JSON.stringify(root.displays, null, 2)); }
+    function saveDisplays() { dispFile.save(root.displays); }
     function refreshMons() {
         if (comp && !comp.can("monitorConfig")) { monList = comp.monitors; return; }      // KWin: names only (main display)
         if (!monListProc.running) monListProc.running = true;
@@ -2826,7 +2825,7 @@ Scope {
                         }
                     }
                 }
-                SLabel { t: pal; text: I18n.tr("Drag icons in the Dock to reorder them. Pins are saved to ~/.config/macdock/pinned.json.") }
+                SLabel { t: pal; text: I18n.tr("Drag icons in the Dock to reorder them. Pins are saved to ~/.local/state/macdock/pinned.json.") }
 
                 SLabel { t: pal; header: true; text: I18n.tr("Folders in Dock") }
                 SCard {
@@ -3705,7 +3704,7 @@ Scope {
                 spacing: 10
                 property string slot: "top"
                 Component.onCompleted: slotGet.running = true
-                Process { id: slotGet; command: ["sh", "-c", "jq -r '.mediaSlot // \"top\"' \"$HOME/.config/maclock/settings.json\" 2>/dev/null || echo top"]
+                Process { id: slotGet; command: ["sh", "-c", "f=maclock/settings.json; cat \"${XDG_CONFIG_HOME:-$HOME/.config}/$f\" \"${XDG_STATE_HOME:-$HOME/.local/state}/$f\" 2>/dev/null | jq -rs 'add // {} | .mediaSlot // \"top\"' 2>/dev/null || echo top"]
                           stdout: StdioCollector { onStreamFinished: lockPane.slot = text.trim() === "bottom" ? "bottom" : "top" } }
                 SCard {
                     t: pal
@@ -3717,7 +3716,7 @@ Scope {
                             current: lockPane.slot === "bottom" ? 1 : 0
                             onPicked: i => {
                                 lockPane.slot = i === 1 ? "bottom" : "top";
-                                Quickshell.execDetached(["sh", "-c", "mkdir -p \"$HOME/.config/maclock\" && printf '{\\n  \"mediaSlot\": \"%s\"\\n}\\n' \"$1\" > \"$HOME/.config/maclock/settings.json\"", "sh", lockPane.slot]);
+                                Quickshell.execDetached(["sh", "-c", "d=\"${XDG_STATE_HOME:-$HOME/.local/state}/maclock\"; mkdir -p \"$d\" && printf '{\\n  \"mediaSlot\": \"%s\"\\n}\\n' \"$1\" > \"$d/settings.json\"", "sh", lockPane.slot]);
                             }
                         }
                     }
@@ -4402,7 +4401,7 @@ Scope {
                         t: pal
                         title: I18n.tr("Configuration")
                         Text {
-                            text: "~/.config/macdock"
+                            text: root.stateDir.replace(Quickshell.env("HOME"), "~")
                             color: pal.text2
                             font.family: root.fontForWeight(Font.Normal, pal.fam)
                             font.pixelSize: 13
@@ -4414,7 +4413,7 @@ Scope {
                         SButton {
                             t: pal
                             text: I18n.tr("Open")
-                            onClicked: Quickshell.execDetached(["xdg-open", root.configDir])
+                            onClicked: Quickshell.execDetached(["sh", "-c", "mkdir -p \"$1\" && xdg-open \"$1\"", "sh", root.stateDir])
                         }
                     }
                 }
@@ -4565,7 +4564,8 @@ Scope {
     readonly property real magRadius: (iconSize + spacing) * 2.6
     readonly property int menuRoom: 300
     readonly property int windowHeight: Math.ceil(margin + bgHeight + iconSize * (effMag - 1) + 72 + menuRoom)
-    readonly property string configDir: Quickshell.env("HOME") + "/.config/macdock"
+    // what the shell writes; settings and pins declared in ~/.config/macdock are read underneath (LayeredJson.qml)
+    readonly property string stateDir: (Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state") + "/macdock"
 
     property var items: []
     property int appCount: 0
@@ -4615,7 +4615,7 @@ Scope {
 
     function resetPins() {
         pinned = defaultPinned;
-        store.setText(JSON.stringify(defaultPinned.slice(), null, 2));
+        store.save(defaultPinned.slice());
         rebuild();
     }
 
@@ -4631,7 +4631,7 @@ Scope {
             bar.tpNatural = true; bar.tpTap = true; bar.tpDwt = true; bar.tpScroll = 0.7;
         }
         if (hub && hub.widgets) { hub.widgets.tempUnit = "C"; hub.widgets.locMode = "auto"; hub.widgets.cityName = ""; hub.widgets.widgetScale = 1.0; }
-        Quickshell.execDetached(["sh", "-c", "rm -f \"$HOME/.config/maclock/settings.json\""]);
+        Quickshell.execDetached(["sh", "-c", "rm -f \"${XDG_STATE_HOME:-$HOME/.local/state}/maclock/settings.json\""]);
         desktopIcons = true; desktopIconSize = 48; desktopPeek = false;
         iconSize = 52; magnification = 1.7; magnificationEnabled = true;
         spacing = 6; margin = 6; cornerRadius = 18;
@@ -4641,7 +4641,7 @@ Scope {
         showTrash = true; showLabels = true; showIndicators = true; multiIndicators = true; bounceOnLaunch = true; showThumbs = true; windowCapture = true; panelBlur = ({}); panelTint = ({}); glassLive = true;
     }
 
-    // ── settings persistence (~/.config/macdock/settings.json) ──
+    // ── settings persistence (~/.local/state/macdock/settings.json over ~/.config/macdock/settings.json) ──
     readonly property string settingsSig: [dockEnabled, settingsEnabled, desktopIcons, desktopIconSize, desktopPeek, iconSize, magnification, magnificationEnabled, spacing, margin,
         cornerRadius, darkMode, appearanceMode, glassOpacity, glassBlur, glassLiquid, dockStyle, kwinBlur, accentFromKde, nativeText, screenCornerRadius, wallpaperPath, String(accent), fontFamily, hideMode, hideDelay, monitor,
         showTrash, showLabels, showIndicators, multiIndicators, bounceOnLaunch, showThumbs, windowCapture, glassLive, iconTint, iconTintColor, iconTintStrength, JSON.stringify(panelBlur), JSON.stringify(panelTint)].join("|")
@@ -4651,8 +4651,9 @@ Scope {
     onShowThumbsChanged: rebuild()
     onWindowCaptureChanged: rebuild()
 
-    function saveSettings() {
-        var o = {
+    function saveSettings() { settingsStore.save(settingsObj()); }
+    function settingsObj() {
+        return {
             dockEnabled: dockEnabled, settingsEnabled: settingsEnabled, desktopIcons: desktopIcons, desktopIconSize: desktopIconSize, desktopPeek: desktopPeek, iconSize: iconSize, magnification: magnification, magnificationEnabled: magnificationEnabled,
             spacing: spacing, margin: margin, cornerRadius: cornerRadius,
             darkMode: darkMode, appearanceMode: appearanceMode, glassOpacity: glassOpacity, dockStyle: dockStyle, kwinBlur: kwinBlur, accentFromKde: accentFromKde, nativeText: nativeText, screenCornerRadius: screenCornerRadius, wallpaperPath: wallpaperPath, glassDebug: glassDebug,
@@ -4664,7 +4665,6 @@ Scope {
             iconTint: iconTint, iconTintColor: iconTintColor, iconTintStrength: iconTintStrength,
             panelBlur: panelBlur, panelTint: panelTint
         };
-        settingsStore.setText(JSON.stringify(o, null, 2));
     }
 
     function applySettings(o) {
@@ -4679,12 +4679,11 @@ Scope {
         }
     }
 
-    FileView {
+    LayeredJson {
         id: settingsStore
-        path: root.configDir + "/settings.json"
-        printErrors: false
-        onLoaded: {
-            try { root.applySettings(JSON.parse(text())); } catch (err) { }
+        rel: "macdock/settings.json"
+        onLoaded: o => {
+            root.applySettings(o);
             root.settingsReady = true;
             if (root.dockStyle === "liquid") root.startGlass();
         }
@@ -4907,12 +4906,12 @@ Scope {
         var p = DockFolders.add(pinned, path);
         if (!p) return;
         pinned = p;
-        store.setText(JSON.stringify(p, null, 2));
+        store.save(p);
         rebuild();
     }
     function unpinFolder(path) {
         pinned = DockFolders.remove(pinned, path);
-        store.setText(JSON.stringify(pinned, null, 2));
+        store.save(pinned);
         rebuild();
     }
     // the Desktop's way of opening things: a graphical file manager for folders, the viewer / default app for files
@@ -4954,7 +4953,7 @@ Scope {
         }
         if (!found && item.entry) out.push(item.entry.id);
         pinned = out;
-        store.setText(JSON.stringify(out, null, 2));
+        store.save(out);
         rebuild();
     }
 
@@ -4983,7 +4982,7 @@ Scope {
             if (!have[id.toLowerCase()]) out.push(pinned[p]);
         }
         pinned = out;
-        store.setText(JSON.stringify(out, null, 2));
+        store.save(out);
         rebuild();
     }
 
@@ -4991,7 +4990,7 @@ Scope {
         var out = [];
         for (var i = 0; i < pinned.length; i++) if (String(pinned[i]) !== "__apps") out.push(pinned[i]);
         pinned = out;
-        store.setText(JSON.stringify(out, null, 2));
+        store.save(out);
         rebuild();
     }
 
@@ -5230,7 +5229,7 @@ Scope {
     // < > pill glass: glass on + this window's position on its monitor is known (also gates the hidden wallpaper capture)
     readonly property bool winGlassBg: settingsGlass && prefsGlassGeo.ok
     readonly property string glassShaderSrc: decodeURIComponent(Qt.resolvedUrl("liquidglass.frag").toString().replace("file://", ""))
-    readonly property string glassShaderOut: configDir + "/liquidglass.frag.qsb"
+    readonly property string glassShaderOut: stateDir + "/liquidglass.frag.qsb"
     readonly property url glassShaderUrl: "file://" + glassShaderOut
 
     onDockStyleChanged: if (dockStyle === "liquid") startGlass()
@@ -5266,7 +5265,7 @@ Scope {
     property string dockGlassState: "idle"        // idle → building → ready | failed
     readonly property bool dockGlassNew: dockGlassState === "ready"
     readonly property string dockGlassSrc: decodeURIComponent(Qt.resolvedUrl("dockglass.frag").toString().replace("file://", ""))
-    readonly property string dockGlassOut: configDir + "/dockglass.frag.qsb"
+    readonly property string dockGlassOut: stateDir + "/dockglass.frag.qsb"
     readonly property url dockGlassUrl: dockGlassNew ? "file://" + dockGlassOut : glassShaderUrl
     Process {
         id: dockQsbProc
@@ -5378,23 +5377,17 @@ Scope {
     }
 
     Component.onCompleted: {
-        Quickshell.execDetached(["mkdir", "-p", configDir]);
+        settingsStore.defaults = settingsObj();     // before any file is read: what a key left at its default looks like
         registerSettingsRule(false);
         rebuild();
         refreshBusy();
         trashCheck();
     }
 
-    FileView {
+    LayeredJson {
         id: store
-        path: root.configDir + "/pinned.json"
-        printErrors: false
-        onLoaded: {
-            try {
-                var a = JSON.parse(text());
-                if (Array.isArray(a)) { root.pinned = a; root.rebuild(); }
-            } catch (err) { }
-        }
+        rel: "macdock/pinned.json"
+        onLoaded: a => { if (Array.isArray(a)) { root.pinned = a; root.rebuild(); } }
     }
 
     Connections {

@@ -299,7 +299,7 @@ var strings = {
     "Changes apply to the Dock immediately.": "Los cambios se aplican al Dock al momento.",
 
     // Settings: Applications
-    "Drag icons in the Dock to reorder them. Pins are saved to ~/.config/macdock/pinned.json.": "Arrastra iconos en el Dock para ordenarlos. Los fijados se guardan en ~/.config/macdock/pinned.json.",
+    "Drag icons in the Dock to reorder them. Pins are saved to ~/.local/state/macdock/pinned.json.": "Arrastra iconos en el Dock para ordenarlos. Los fijados se guardan en ~/.local/state/macdock/pinned.json.",
     "No apps are kept in the Dock": "No hay apps fijadas en el Dock",
     "Right-click a running app and choose Keep in Dock.": "Clic derecho en una app en ejecución y elige Mantener en el Dock.",
     "Reset Dock Items": "Restablecer elementos del Dock",

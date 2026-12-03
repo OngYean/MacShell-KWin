@@ -253,7 +253,8 @@ Item {
         }
     }
     // Clock app state: a running timer / stopwatch, or an alarm ringing
-    JsonFile { id: clockFile; rel: ".config/macshell/clock.json"; active: ls.isPrimary }
+    // shortcut: assumes the default XDG_STATE_HOME (~/.local/state), where ClockApp.qml writes; give JsonFile an absolute path if that ever differs
+    JsonFile { id: clockFile; rel: ".local/state/macshell/clock.json"; active: ls.isPrimary }
     readonly property var clockSt: { try { return clockFile.text !== "" ? JSON.parse(clockFile.text) : null; } catch (e) { return null; } }
     property real nowMs: Date.now()
     Timer { interval: 250; repeat: true; running: ls.liveKind !== ""; onTriggered: ls.nowMs = Date.now() }

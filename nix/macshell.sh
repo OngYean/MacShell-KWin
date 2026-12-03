@@ -20,13 +20,20 @@ case "${1:-}" in
         # Settings → Appearance → "KDE's text rendering" (saved by MacDock.qml as "nativeText": true). Qt decides how it
         # draws text once, at start: with QML_DISABLE_DISTANCEFIELD set, Qt Quick uses the system's rasterizer, which
         # follows KDE's font settings. Set the variable yourself to force it either way ("" keeps Qt's own rendering).
+        # The declared file (~/.config, e.g. from Nix: compact JSON) is read first, MacShell's own (~/.local/state) last
+        # and wins, as in the shell (LayeredJson.qml).
         if [ -z "${QML_DISABLE_DISTANCEFIELD+set}" ]; then
-            settings="${HOME}/.config/macdock/settings.json"
-            if [ -r "$settings" ]; then
-                while IFS= read -r line; do
-                    case "$line" in *'"nativeText": true'*) export QML_DISABLE_DISTANCEFIELD=1 ;; esac
+            native=
+            for settings in "${XDG_CONFIG_HOME:-$HOME/.config}/macdock/settings.json" "${XDG_STATE_HOME:-$HOME/.local/state}/macdock/settings.json"; do
+                [ -r "$settings" ] || continue
+                while IFS= read -r line || [ -n "$line" ]; do
+                    case "$line" in
+                        *'"nativeText": true'* | *'"nativeText":true'*) native=1 ;;
+                        *'"nativeText": false'* | *'"nativeText":false'*) native= ;;
+                    esac
                 done < "$settings"
-            fi
+            done
+            [ -z "$native" ] || export QML_DISABLE_DISTANCEFIELD=1
         elif [ -z "$QML_DISABLE_DISTANCEFIELD" ]; then
             unset QML_DISABLE_DISTANCEFIELD
         fi

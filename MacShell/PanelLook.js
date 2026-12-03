@@ -1,5 +1,5 @@
 .pragma library
-// Per-panel look (Settings → Appearance → Panels): reads the two maps the Dock saves in ~/.config/macdock/settings.json.
+// Per-panel look (Settings → Appearance → Panels): reads the two maps the Dock saves in ~/.local/state/macdock/settings.json.
 
 // A zone that was split off from another follows that one until it is picked itself, so a saved choice still covers it:
 // the Dock's labels and right-click menu ("dockmenus") were part of "dock".

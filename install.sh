@@ -39,7 +39,7 @@
 #   settings. Use --local to install exactly what is in a clone, or --check to only look.
 #   (macshell-update still exists for the daily timer and for scripts; "macshell-update rollback" restores both.)
 #
-# Your settings (~/.config/macbar, macdock, macshell, macwidgets, ...) are never touched.
+# Your settings (macbar, macdock, macshell, macwidgets, ... in ~/.local/state, and any declared in ~/.config) are never touched.
 # Before replacing an existing install, the old one is saved to ~/.local/share/macshell/backups/ (last 3 kept).
 #
 # Options
@@ -219,7 +219,7 @@ kde_main() {
         for f in $kde_files; do $sudo rm -rf "${prefix:?}/$f"; done
         $sudo rmdir "$prefix/share/macshell" 2>/dev/null || true      # kept when the Hyprland installer's files are in it
         command -v systemctl >/dev/null 2>&1 && systemctl --user daemon-reload 2>/dev/null || true
-        echo "MacShell was removed from $prefix. Your settings were kept (~/.config/macbar, macdock, macshell, macwidgets)."
+        echo "MacShell was removed from $prefix. Your settings were kept (~/.local/state and ~/.config: macbar, macdock, macshell, macwidgets)."
         echo "Programs installed for optional features were left alone: remove them with your package manager if you want."
         return 0
     fi
@@ -486,7 +486,7 @@ do_uninstall() {
     rm -rf "$GUI_DEST"; rm -f "$LINK_DIR/macshell-installer" "$BIN_DIR/macshell-installer" "$APPS_DIR/macshell-installer.desktop"
     rm -f "$LINK_DIR/macshell-update" "$LINK_DIR/macshell-start" "$BIN_DIR/macshell-update" "$BIN_DIR/macshell-start" "$STATE_DIR/state.env"
     ok "removed the update and start tools"
-    say "Your settings were kept (~/.config/macbar, macdock, macshell, macwidgets). The helper tree stays in $HYPR_MAC_DIR (remove it by hand if you like)."
+    say "Your settings were kept (~/.local/state and ~/.config: macbar, macdock, macshell, macwidgets). The helper tree stays in $HYPR_MAC_DIR (remove it by hand if you like)."
     say "If you added them yourself, remove the MacShell autostart and the MacLock lock keybind from your Hyprland config."
     exit 0
 }

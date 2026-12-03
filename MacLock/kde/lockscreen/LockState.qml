@@ -38,7 +38,7 @@ Item {
     function setMediaSlot(v) {
         if (v === mediaSlot) return;
         mediaSlot = v;
-        tool.detached(["sh", "-c", 'mkdir -p "$HOME/.config/maclock" && printf \'{\\n  "mediaSlot": "%s"\\n}\\n\' "$1" > "$HOME/.config/maclock/settings.json"', "sh", v]);
+        tool.detached(["sh", "-c", 'd="${XDG_STATE_HOME:-$HOME/.local/state}/maclock"; mkdir -p "$d" && printf \'{\\n  "mediaSlot": "%s"\\n}\\n\' "$1" > "$d/settings.json"', "sh", v]);
     }
     function fail(msg) { pass = ""; message = msg; fails++; msgTimer.restart(); }
     // The screen that gets the full layout, of the connected ones (objects with a name): the Main display chosen in
@@ -124,26 +124,38 @@ Item {
     }
 
     // ── one-shot lookups: MacShell's settings, the wallpaper, the network (no jq: the JSON is parsed here)
+    // A settings file is printed twice, the declared copy (~/.config) and the shell's own (~/.local/state), split by
+    // layerMark; layered() merges them the way the shell does (the state copy wins key by key).
     Run { id: tool }
     readonly property string mark: "@@maclock@@"
+    readonly property string layerMark: "@@layer@@"
     readonly property string lookupScript: [
         'm() { printf "\\n%s\\n" "' + mark + '"; }',
-        'cat "$HOME/.config/macbar/settings.json" 2>/dev/null; m',
-        'cat "$HOME/.config/macdock/settings.json" 2>/dev/null; m',
-        'cat "$HOME/.config/maclock/settings.json" 2>/dev/null; m',
-        'cat "$HOME/.config/macshell/wallpaper-video-play" 2>/dev/null; m',
-        'cat "$HOME/.config/macshell/wallpaper-video" 2>/dev/null; m',
+        'C="${XDG_CONFIG_HOME:-$HOME/.config}"; S="${XDG_STATE_HOME:-$HOME/.local/state}"',
+        'l() { cat "$C/$1" 2>/dev/null; printf "\\n%s\\n" "' + layerMark + '"; cat "$S/$1" 2>/dev/null; }',
+        'l macbar/settings.json; m',
+        'l macdock/settings.json; m',
+        'l maclock/settings.json; m',
+        'cat "$S/macshell/wallpaper-video-play" 2>/dev/null; m',
+        'cat "$S/macshell/wallpaper-video" 2>/dev/null; m',
         '[ -f "${XDG_RUNTIME_DIR:-/tmp}/macshell-gaming.state" ] && echo gaming; m',
         'if [ "$(nmcli radio wifi 2>/dev/null)" = enabled ]; then s=$(nmcli -t -f ACTIVE,SIGNAL dev wifi 2>/dev/null | grep "^yes" | head -n1 | cut -d: -f2); echo "${s:-0}"; else echo -1; fi; m',
         'nmcli -t -f TYPE,STATE dev 2>/dev/null | grep -q "^ethernet:connected$" && echo eth; m',
-        'cat "$HOME/.config/macshell/displays.json" 2>/dev/null'
+        'l macshell/displays.json'
     ].join("\n")
     function json(text) { try { return JSON.parse(text) || {}; } catch (e) { return {}; } }
+    function layered(text) {
+        var p = String(text).split(layerMark), o = {}, k;
+        var d = json((p[0] || "").trim()), s = json((p[1] || "").trim());
+        for (k in d) o[k] = d[k];
+        for (k in s) o[k] = s[k];
+        return o;
+    }
     Run {
         id: lookup
         onDone: out => {
             var part = out.split("\n" + st.mark + "\n").map(function (p) { return p.trim(); });
-            var bar = st.json(part[0] || ""), dock = st.json(part[1] || ""), lock = st.json(part[2] || "");
+            var bar = st.layered(part[0] || ""), dock = st.layered(part[1] || ""), lock = st.layered(part[2] || "");
             st.mediaSlot = lock.mediaSlot === "bottom" ? "bottom" : "top";
             st.sounds = bar.uiSounds !== false && (part[5] || "") !== "gaming";
             st.artBg = bar.lockArtBackground !== false;
@@ -153,7 +165,7 @@ Item {
             var s = parseInt(part[6] || "-1");
             st.wifiLevel = isNaN(s) || s < 0 ? -1 : (s === 0 ? 0 : (s > 66 ? 3 : (s > 33 ? 2 : 1)));
             st.ethernet = (part[7] || "") === "eth";
-            st.mainScreen = String(st.json(part[8] || "").primary || "");
+            st.mainScreen = String(st.layered(part[8] || "").primary || "");
             st.sound("lock");
             // the wallpaper MacShell draws, and its video if one is set; only files that exist
             files.want = [bar.wallpaperPath || "", dock.wallpaperPath || "", part[3] || "", part[4] || ""];

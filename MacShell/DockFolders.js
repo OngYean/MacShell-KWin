@@ -1,7 +1,7 @@
 .pragma library
 
 // Folders pinned to the Dock (they sit left of the Trash and open as a stack). They live in the Dock's pin list
-// (~/.config/macdock/pinned.json) beside the app ids: an entry that starts with "/" is a folder.
+// (~/.local/state/macdock/pinned.json) beside the app ids: an entry that starts with "/" is a folder.
 
 function isDir(entry) { return String(entry).charAt(0) === "/"; }
 

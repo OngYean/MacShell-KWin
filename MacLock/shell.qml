@@ -55,7 +55,7 @@ ShellRoot {
         id: lockState
         property var now: new Date()
         property string wallpaper: ""
-        property string wallpaperVideo: ""      // animated wallpaper set in MacShell (~/.config/macshell/wallpaper-video)
+        property string wallpaperVideo: ""      // animated wallpaper set in MacShell (~/.local/state/macshell/wallpaper-video)
         property string userName: Quickshell.env("USER") || ""
         property string avatar: ""
         property int wifiLevel: -1          // -1 unknown/hidden, 0 off, 1..3 bars
@@ -82,7 +82,7 @@ ShellRoot {
         function setMediaSlot(v) {
             if (v === mediaSlot) return;
             mediaSlot = v;
-            saveProc.command = ["sh", "-c", "mkdir -p \"$HOME/.config/maclock\" && printf '{\\n  \"mediaSlot\": \"%s\"\\n}\\n' \"$1\" > \"$HOME/.config/maclock/settings.json\"", "sh", v];
+            saveProc.command = ["sh", "-c", "d=\"${XDG_STATE_HOME:-$HOME/.local/state}/maclock\"; mkdir -p \"$d\" && printf '{\\n  \"mediaSlot\": \"%s\"\\n}\\n' \"$1\" > \"$d/settings.json\"", "sh", v];
             saveProc.running = true;
         }
         function checkCaps() { if (!capsProc.running) capsProc.running = true; }
@@ -162,16 +162,22 @@ ShellRoot {
         }
     }
 
+    // MacShell's settings as the shell sees them: the declared file (~/.config) with the shell's own (~/.local/state) over it.
+    // `j <app>/<file>` prints the merged JSON ({} when neither exists); $S is the state folder.
+    readonly property string layers: "C=\"${XDG_CONFIG_HOME:-$HOME/.config}\"; S=\"${XDG_STATE_HOME:-$HOME/.local/state}\"; "
+        + "j() { cat \"$C/$1\" \"$S/$1\" 2>/dev/null | jq -s 'add // {}' 2>/dev/null || echo '{}'; }; "
+
     // Resolve wallpaper paths independently of slower network/profile probes so the lock scene can decode them immediately.
     Process {
         running: true
         command: ["sh", "-c",
-            "p=$(jq -r '.wallpaperPath // empty' \"$HOME/.config/macbar/settings.json\" 2>/dev/null); "
-            + "[ -f \"$p\" ] || p=$(jq -r '.wallpaperPath // empty' \"$HOME/.config/macdock/settings.json\" 2>/dev/null); "
+            root.layers
+            + "p=$(j macbar/settings.json | jq -r '.wallpaperPath // empty' 2>/dev/null); "
+            + "[ -f \"$p\" ] || p=$(j macdock/settings.json | jq -r '.wallpaperPath // empty' 2>/dev/null); "
             + "[ -f \"$p\" ] || p=$(awww query 2>/dev/null | sed -n 's/.*image: //p' | head -n1); "
             + "printf '%s\\n' \"$p\"; "
-            + "v=$(cat \"$HOME/.config/macshell/wallpaper-video-play\" 2>/dev/null); [ -f \"$v\" ] || v=$(cat \"$HOME/.config/macshell/wallpaper-video\" 2>/dev/null); "
-            + "[ -f \"$HOME/.config/macshell/wallpaper-video\" ] && [ -f \"$v\" ] && printf '%s' \"$v\"; echo"]
+            + "v=$(cat \"$S/macshell/wallpaper-video-play\" 2>/dev/null); [ -f \"$v\" ] || v=$(cat \"$S/macshell/wallpaper-video\" 2>/dev/null); "
+            + "[ -f \"$S/macshell/wallpaper-video\" ] && [ -f \"$v\" ] && printf '%s' \"$v\"; echo"]
         stdout: StdioCollector {
             onStreamFinished: {
                 var l = text.split("\n");
@@ -190,12 +196,13 @@ ShellRoot {
             + "if [ \"$(nmcli radio wifi 2>/dev/null)\" = enabled ]; then s=$(nmcli -t -f ACTIVE,SIGNAL dev wifi 2>/dev/null | grep '^yes' | head -n1 | cut -d: -f2); "
             + "[ -n \"$s\" ] && printf '%s' \"$s\" || printf 0; else printf -- -1; fi; echo; "
             + "nmcli -t -f TYPE,STATE dev 2>/dev/null | grep -q '^ethernet:connected$' && echo eth || echo -; "
-            + "jq -r '.mediaSlot // \"top\"' \"$HOME/.config/maclock/settings.json\" 2>/dev/null || echo top; "
-            + "[ \"$(jq -r '.uiSounds' \"$HOME/.config/macbar/settings.json\" 2>/dev/null)\" != false ] && [ ! -f \"${XDG_RUNTIME_DIR:-/tmp}/macshell-gaming.state\" ] && echo snd || echo -; "
-            + "jq -r '.lockArtBackground' \"$HOME/.config/macbar/settings.json\" 2>/dev/null || echo true; "
-            + "jq -r '.use24h' \"$HOME/.config/macbar/settings.json\" 2>/dev/null || echo true; "
-            + "jq -r '.language // \"auto\"' \"$HOME/.config/macbar/settings.json\" 2>/dev/null || echo auto; "
-            + "jq -c '{f: .lockClockFont, w: .lockClockWeight, m: .lockClockMaterial, d: .lockClockDate, i: .lockClockIntensity, c: .lockClockTint}' \"$HOME/.config/macbar/settings.json\" 2>/dev/null || echo '{}'"]
+            + root.layers + "b=$(j macbar/settings.json); "
+            + "j maclock/settings.json | jq -r '.mediaSlot // \"top\"' 2>/dev/null || echo top; "
+            + "[ \"$(printf '%s' \"$b\" | jq -r '.uiSounds' 2>/dev/null)\" != false ] && [ ! -f \"${XDG_RUNTIME_DIR:-/tmp}/macshell-gaming.state\" ] && echo snd || echo -; "
+            + "printf '%s' \"$b\" | jq -r '.lockArtBackground' 2>/dev/null || echo true; "
+            + "printf '%s' \"$b\" | jq -r '.use24h' 2>/dev/null || echo true; "
+            + "printf '%s' \"$b\" | jq -r '.language // \"auto\"' 2>/dev/null || echo auto; "
+            + "printf '%s' \"$b\" | jq -c '{f: .lockClockFont, w: .lockClockWeight, m: .lockClockMaterial, d: .lockClockDate, i: .lockClockIntensity, c: .lockClockTint}' 2>/dev/null || echo '{}'"]
         stdout: StdioCollector {
             onStreamFinished: {
                 var l = text.split("\n");

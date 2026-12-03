@@ -3,7 +3,7 @@
 //   * one full-screen layer window on each monitor that holds widgets, BELOW normal windows (WlrLayer.Bottom, namespace "macwidgets")
 //   * click-through while you are not editing; edit mode shows free grid slots and snaps widget moves / sizes without overlap
 //   * Weather data from Open-Meteo, a local-date Calendar, a live local-time Clock, and a Music player (MPRIS) widget
-//   * settings + placed widgets are saved to ~/.config/macwidgets/settings.json
+//   * settings + placed widgets are saved to ~/.local/state/macwidgets/settings.json (over ~/.config/macwidgets, see LayeredJson.qml)
 //
 //   qs -c MacShell ipc call widgets refresh        re-fetch the weather now
 //   qs -c MacShell ipc call widgets edit true      start / stop editing
@@ -35,7 +35,9 @@ Scope {
 
     readonly property string fontFamily: dock ? dock.fontFamily : "Open Runde"
     readonly property string boldFontFamily: hub && hub.boldFontFamily ? hub.boldFontFamily : "Open Runde Semibold"
-    readonly property string configDir: Quickshell.env("HOME") + "/.config/macwidgets"
+    // what the shell writes (settings, copied pictures, the compiled shader, notes); declared files live in ~/.config/macwidgets
+    readonly property string stateDir: (Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state") + "/macwidgets"
+    readonly property string declaredDir: (Quickshell.env("XDG_CONFIG_HOME") || Quickshell.env("HOME") + "/.config") + "/macwidgets"
 
     // Liquid Glass look = the Appearance sliders (Translucency / Blur / Liquid strength) of the Dock + Menu Bar
     // Translucency: the widgets' own (Settings → Appearance → Panels → Widgets), else the global one
@@ -259,7 +261,7 @@ Scope {
 
     // ───────────── image widgets ─────────────
     // pickImage("", size) adds a new Image widget with the chosen picture; pickImage(id) changes the picture of widget id.
-    // The chosen file is copied into ~/.config/macwidgets/images so the widget keeps working if the original moves.
+    // The chosen file is copied into ~/.local/state/macwidgets/images so the widget keeps working if the original moves.
     property string pickTargetId: ""
     property string pickTargetSize: "small"
     property string pickError: ""
@@ -282,7 +284,7 @@ Scope {
             + "d=\"$1/images\"; mkdir -p \"$d\" || { echo 'ERR:cannot create the images folder'; exit 0; }; "
             + "n=\"$(date +%s)-$(printf '%s' \"$(basename \"$f\")\" | tr -c 'A-Za-z0-9._-' '_')\"; "
             + "cp -f \"$f\" \"$d/$n\" && echo \"OK:$d/$n\" || echo 'ERR:could not copy the picture'",
-            "sh", root.configDir]
+            "sh", root.stateDir]
         stdout: StdioCollector {
             onStreamFinished: {
                 var t = text.trim();
@@ -307,13 +309,14 @@ Scope {
     // after the slider settles, snap every widget onto the new grid
     Timer { id: rescaleTimer; interval: 300; onTriggered: { root.normalizePositions(); root.recount(); root.scheduleSave(); } }
 
-    function saveSettings() {
+    function saveSettings() { store.save(settingsObj()); }
+    function settingsObj() {
         var list = [];
         for (var i = 0; i < wmodel.count; i++) {
             var m = wmodel.get(i);
             list.push({ id: m.wid, type: m.wtype, style: m.wstyle, size: m.wsize, mode: m.wmode || "auto", src: m.wsrc || "", screen: m.wscreen || "", x: m.wx, y: m.wy });
         }
-        store.setText(JSON.stringify({ tempUnit: tempUnit, locMode: locMode, cityName: cityName, widgetScale: widgetScale, widgets: list }, null, 2));
+        return { tempUnit: tempUnit, locMode: locMode, cityName: cityName, widgetScale: widgetScale, widgets: list };
     }
     function applySettings(o) {
         if (!o || typeof o !== "object") return;
@@ -340,13 +343,12 @@ Scope {
         normalizePositions();
         recount();
     }
-    Process { command: ["mkdir", "-p", root.configDir]; running: true }
-    FileView {
+    LayeredJson {
         id: store
-        path: root.configDir + "/settings.json"
-        printErrors: false
-        onLoaded: {
-            try { root.applySettings(JSON.parse(text())); } catch (err) { }
+        rel: "macwidgets/settings.json"
+        Component.onCompleted: defaults = root.settingsObj()     // before the files are read
+        onLoaded: o => {
+            root.applySettings(o);
             root.ready = true;
             root.scheduleSave();
             root.refresh();
@@ -613,10 +615,10 @@ Scope {
     }
 
     // ───────────── Liquid Glass backend ─────────────
-    // Same shader as the Dock / Menu Bar (liquidglass.frag), compiled with qsb into ~/.config/macwidgets/.
+    // Same shader as the Dock / Menu Bar (liquidglass.frag), compiled with qsb into ~/.local/state/macwidgets/.
     property string glassState: "idle"                     // idle → building → ready | failed
     readonly property string glassShaderSrc: decodeURIComponent(Qt.resolvedUrl("liquidglass.frag").toString().replace("file://", ""))
-    readonly property string glassShaderOut: configDir + "/liquidglass.frag.qsb"
+    readonly property string glassShaderOut: stateDir + "/liquidglass.frag.qsb"
     onAnyLiquidChanged: if (anyLiquid) startGlass()
     onReadyChanged: if (ready && anyLiquid) startGlass()
     function startGlass() {

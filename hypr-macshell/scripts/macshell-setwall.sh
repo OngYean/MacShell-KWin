@@ -4,14 +4,15 @@
 #   macshell-setwall.sh --restore     re-apply the saved animated wallpaper at login (no-op if none)
 #   macshell-setwall.sh --prepare <video>   only build the cached files (thumbnail frame + optimized copy)
 # Prints the still image the Liquid Glass should refract (the picture itself, or a frame grabbed from the video).
-# The current animated wallpaper is remembered in ~/.config/macshell/wallpaper-video (MacLock reads it too).
+# The current animated wallpaper is remembered in ~/.local/state/macshell/wallpaper-video (MacLock reads it too).
 #
 # Performance: videos are never played as-is. A 4K/60 fps clip decoded twice (one per monitor) cost ~45% CPU and
 # could wake the NVIDIA GPU. Each video gets a cached copy sized to the largest monitor at 30 fps (H.264, decoded
 # on the Intel iGPU via VA-API): ~5% CPU. The copy is built once in the background; the still frame shows meanwhile.
-state="$HOME/.config/macshell/wallpaper-video"
+st="${XDG_STATE_HOME:-$HOME/.local/state}/macshell"
+state="$st/wallpaper-video"
 cache="$HOME/.cache/macshell"
-mkdir -p "$HOME/.config/macshell" "$cache/frames" "$cache/anim"
+mkdir -p "$st" "$cache/frames" "$cache/anim"
 
 # Intel render node (never the NVIDIA one, so the dGPU can stay asleep)
 igpu=""
@@ -97,7 +98,7 @@ stop_video() {
 start_video() {
     src="$1"; play="$2"
     stop_video
-    printf '%s\n' "$play" > "$HOME/.config/macshell/wallpaper-video-play"     # the optimized copy (MacLock plays this one)
+    printf '%s\n' "$play" > "$st/wallpaper-video-play"     # the optimized copy (MacLock plays this one)
     # one supervised mpvpaper per monitor, each with an IPC socket: MacShell pauses a monitor's video while windows
     # cover it (or the screen is locked) and resumes it when the desktop shows again — no decoding nobody can see
     outs=$(hyprctl -j monitors 2>/dev/null | jq -r '.[].name' 2>/dev/null); [ -n "$outs" ] || outs=ALL
@@ -143,10 +144,10 @@ if is_video "$f"; then
         [ "$(cat "$state" 2>/dev/null)" = "$f" ] || exit 0      # another wallpaper was picked meanwhile
         start_video "$f" "$play"
         g=$(glass_for "$play")
-        [ "$(cat "$state" 2>/dev/null)" = "$f" ] && [ -s "$g" ] && printf '%s\n' "$g" > "$HOME/.config/macshell/wallpaper-video-glass"
+        [ "$(cat "$state" 2>/dev/null)" = "$f" ] && [ -s "$g" ] && printf '%s\n' "$g" > "$st/wallpaper-video-glass"
     ) >/dev/null 2>&1 </dev/null &
 else
-    rm -f "$state" "$HOME/.config/macshell/wallpaper-video-play" "$HOME/.config/macshell/wallpaper-video-glass"
+    rm -f "$state" "$st/wallpaper-video-play" "$st/wallpaper-video-glass"
     stop_video
     awww_ready && awww img "$f" --transition-type grow --transition-duration 0.9 >/dev/null 2>&1
     printf '%s\n' "$f"

@@ -3,7 +3,7 @@
 //   qs -c MacShell ipc call clock open            (also: clock tab alarms|world|stopwatch|timers, clock stop, clock snooze)
 //
 // Lives inside MacShell (not its own process) so alarms and timers ring even when the window is closed. Everything is
-// saved to ~/.config/macshell/clock.json the moment it changes (survives crashes and restarts); the Clock widget and
+// saved to ~/.local/state/macshell/clock.json the moment it changes (survives crashes and restarts); the Clock widget and
 // the lock screen read the same file, so a running timer / stopwatch shows there too.
 import QtQuick
 import QtQuick.Controls
@@ -81,35 +81,31 @@ Scope {
     }
 
     // ── persistence ──
-    FileView {
+    LayeredJson {
         id: store
-        path: root.home + "/.config/macshell/clock.json"
-        printErrors: false
-        onLoaded: {
-            try {
-                var o = JSON.parse(text());
+        rel: "macshell/clock.json"
+        onLoaded: o => {
+            if (o && typeof o === "object") {
                 if (o.alarms) root.alarms = o.alarms;
                 if (o.cities) root.cities = o.cities;
                 if (o.timer) root.timer = o.timer;
                 if (o.sw) root.sw = o.sw;
                 if (o.recents) root.recents = o.recents;
                 if (o.snoozes) root.snoozes = o.snoozes;
-            } catch (e) { }
+            }
             root.loaded = true;
             root.refreshTz();
         }
         onLoadFailed: { root.loaded = true; root.refreshTz(); }
     }
-    FileView {
-        path: root.home + "/.config/macshell/components.json"
-        printErrors: false
-        onLoaded: { try { var o = JSON.parse(text()); if (o.clockEnabled !== undefined) { root.manualVal = !!o.clockEnabled; root.manualOverride = true; } else { root.manualOverride = false; } } catch (e) {} }
+    LayeredJson {
+        rel: "macshell/components.json"
+        onLoaded: o => { if (o && o.clockEnabled !== undefined) { root.manualVal = !!o.clockEnabled; root.manualOverride = true; } else { root.manualOverride = false; } }
     }
     Timer { id: saveLater; interval: 150; onTriggered: root.saveNow() }
     function save() { if (loaded) saveLater.restart(); }
     function saveNow() {
-        Quickshell.execDetached(["sh", "-c", "mkdir -p \"$HOME/.config/macshell\" && printf '%s\\n' \"$1\" > \"$HOME/.config/macshell/clock.json.tmp\" && mv -f \"$HOME/.config/macshell/clock.json.tmp\" \"$HOME/.config/macshell/clock.json\"",
-            "sh", JSON.stringify({ alarms: alarms, cities: cities, timer: timer, sw: sw, recents: recents, snoozes: snoozes, ringing: ringing }, null, 1)]);
+        store.save({ alarms: alarms, cities: cities, timer: timer, sw: sw, recents: recents, snoozes: snoozes, ringing: ringing });
     }
 
     // ── alarms ──

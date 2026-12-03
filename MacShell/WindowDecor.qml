@@ -17,7 +17,7 @@
 //     windows hidden behind another floating window, and anything smaller than 220 x 120.
 //
 // Switch it on / off:   qs -c MacShell ipc call windecor toggle | on | off     (also Settings → Behavior)
-// Settings are kept in ~/.config/macbar/windecor.json:  enabled, showTitle, radius, excludeClasses
+// Settings are kept in ~/.local/state/macbar/windecor.json (over ~/.config/macbar/windecor.json, LayeredJson.qml):  enabled, showTitle, radius, excludeClasses
 import QtQuick
 import Quickshell
 import Quickshell.Io
@@ -40,27 +40,23 @@ Scope {
     readonly property int barH: 28                // macOS titlebar height
     property bool ready: false
 
-    FileView {
+    function settingsObj() { return { enabled: enabled, showTitle: showTitle, radius: radius, excludeClasses: excludeClasses }; }
+    LayeredJson {
         id: store
-        path: Quickshell.env("HOME") + "/.config/macbar/windecor.json"
-        printErrors: false
-        onLoaded: {
-            try {
-                var o = JSON.parse(text());
+        rel: "macbar/windecor.json"
+        Component.onCompleted: defaults = root.settingsObj()     // before the files are read
+        onLoaded: o => {
+            if (o && typeof o === "object") {
                 if (o.enabled !== undefined) root.enabled = !!o.enabled;
                 if (o.showTitle !== undefined) root.showTitle = !!o.showTitle;
                 if (typeof o.radius === "number") root.radius = Math.max(0, Math.min(24, Math.round(o.radius)));
                 if (Array.isArray(o.excludeClasses)) root.excludeClasses = o.excludeClasses.map(String);
-            } catch (err) { }
+            }
             root.ready = true;
         }
         onLoadFailed: root.ready = true
     }
-    Timer {
-        id: saveT; interval: 400
-        onTriggered: store.setText(JSON.stringify({ enabled: root.enabled, showTitle: root.showTitle, radius: root.radius,
-                                                    excludeClasses: root.excludeClasses }, null, 2))
-    }
+    Timer { id: saveT; interval: 400; onTriggered: store.save(root.settingsObj()) }
     onEnabledChanged: { if (ready) saveT.restart(); if (!enabled) restoreProps(); recompute(); }
     onShowTitleChanged: if (ready) saveT.restart()
 

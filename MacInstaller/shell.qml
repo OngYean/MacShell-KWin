@@ -4,7 +4,7 @@
 //
 // Run it with:  macshell-installer   (installed by install.sh)   or, from a clone:  qs -p MacInstaller
 // Every action calls install.sh, so the window and the terminal installer always behave the same.
-// Look (dark / light, accent, font) follows ~/.config/macbar/settings.json, like the shell does.
+// Look (dark / light, accent, font) follows macbar/settings.json (~/.config, then ~/.local/state over it), like the shell does.
 import QtQuick
 import QtQuick.Effects
 import Quickshell
@@ -35,14 +35,14 @@ Scope {
     property bool glassOk: false          // turns on once the shader is ready; off again if it fails to load
     onGlassOkChanged: if (!glassOk && glassShaderUrl.toString() !== "") console.log("[macinstaller] glass shader failed to load:", glassShaderUrl)
     property url glassShaderUrl: ""
-    // Same as the shell: use the shader it already built for this machine (~/.config/macdock/liquidglass.frag.qsb), else build
+    // Same as the shell: use the shader it already built for this machine (~/.local/state/macdock/liquidglass.frag.qsb), else build
     // liquidglass.frag with qsb into the cache, else fall back to the compiled copy next to this file.
     readonly property string glassSrc: decodeURIComponent(Qt.resolvedUrl("liquidglass.frag").toString().replace("file://", ""))
     Process {
         id: glassProc
         property string out: ""
         command: ["sh", "-c",
-            "o=\"$HOME/.config/macdock/liquidglass.frag.qsb\"; if [ -s \"$o\" ]; then echo \"$o\"; exit 0; fi; "
+            "o=\"${XDG_STATE_HOME:-$HOME/.local/state}/macdock/liquidglass.frag.qsb\"; if [ -s \"$o\" ]; then echo \"$o\"; exit 0; fi; "
             + "o=\"${XDG_CACHE_HOME:-$HOME/.cache}/macshell-installer/liquidglass.frag.qsb\"; mkdir -p \"$(dirname \"$o\")\"; "
             + "for q in qsb qsb6 qsb-qt6 /usr/lib/qt6/bin/qsb /usr/lib64/qt6/bin/qsb /usr/lib/qt/bin/qsb; do "
             + "  if command -v \"$q\" >/dev/null 2>&1; then \"$q\" --qt6 -o \"$o\" \"$1\" 2>&1 && { echo \"$o\"; exit 0; }; fi; "
@@ -72,12 +72,26 @@ Scope {
             if (o.fontFamily) fam = String(o.fontFamily);
         } catch (e) { }
     }
+    // the shell's settings as it reads them: the declared file, then its own state copy over it (MacShell/LayeredJson.qml)
+    function applyThemes() {
+        if (themeDecl.loaded) applyTheme(themeDecl.text());
+        if (themeState.loaded) applyTheme(themeState.text());
+    }
     FileView {
-        path: root.home + "/.config/macbar/settings.json"
+        id: themeDecl
+        path: (Quickshell.env("XDG_CONFIG_HOME") || root.home + "/.config") + "/macbar/settings.json"
         printErrors: false
         watchChanges: true
         onFileChanged: reload()
-        onLoaded: root.applyTheme(text())
+        onLoaded: root.applyThemes()
+    }
+    FileView {
+        id: themeState
+        path: (Quickshell.env("XDG_STATE_HOME") || root.home + "/.local/state") + "/macbar/settings.json"
+        printErrors: false
+        watchChanges: true
+        onFileChanged: reload()
+        onLoaded: root.applyThemes()
     }
 
     QtObject {
@@ -1200,7 +1214,7 @@ Scope {
                         SButton { text: "Uninstall…"; destructive: true; enabled: !root.busy; onClicked: root.confirmUninstall = true }
                     }
                 }
-                SLabel { text: "Your settings (~/.config/macbar, macdock, macshell, macwidgets) are kept, so installing again brings everything back." }
+                SLabel { text: "Your settings (~/.local/state and ~/.config: macbar, macdock, macshell, macwidgets) are kept, so installing again brings everything back." }
                 ProgressBar { running: root.busy && root.runKind === "uninstall" }
                 T { visible: root.notice !== "" && root.runKind === "uninstall"; leftPadding: 4; text: root.notice; color: root.pal.text2; font.pixelSize: 12 }
                 LogCard { viewHeight: 240 }

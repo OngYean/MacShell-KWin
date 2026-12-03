@@ -3,7 +3,8 @@
 // Part of the combined macbar + macdock shell (see shell.qml). Keep this file, MacDock.qml, shell.qml,
 // liquidglass.frag and apple-logo-*.svg together in ~/.config/quickshell/macbar/ and run:  qs -c macbar
 //
-// Settings live in ~/.config/macbar/settings.json (Apple menu → System Settings…, or Control Center → Edit Controls).
+// Settings are saved to ~/.local/state/macbar/settings.json (Apple menu → System Settings…, or Control Center → Edit Controls);
+// ~/.config/macbar/settings.json can declare them (Nix): a key changed in the shell wins over it (LayeredJson.qml).
 // On first run, appearance (dark mode, accent, font, glass tuning, wallpaper) is inherited from macdock's settings.json.
 //
 // Hyprland (hyprland.conf syntax):
@@ -38,7 +39,7 @@
 //   bind = ALT, space, exec, qs -c MacShell ipc call spotlight toggle
 // Hyprland (Lua):
 //   hl.bind("ALT + Space", hl.dsp.exec_cmd("qs -c MacShell ipc call spotlight toggle"))
-//   Reduced motion: set "reduceMotion": true in ~/.config/macbar/settings.json to turn off Spotlight's pop / stagger / slide animations.
+//   Reduced motion: set "reduceMotion": true in ~/.config/macbar/settings.json (or the state copy) to turn off Spotlight's pop / stagger / slide animations.
 // Wallpapers: Ctrl+Alt+W opens the wallpaper picker (Liquid Glass). Bind it with:
 //   hl.bind("CTRL + ALT + W", hl.dsp.exec_cmd("qs -c MacShell ipc call wallpapers toggle"))
 //   (hyprlang:  bind = CTRL ALT, W, exec, qs -c MacShell ipc call wallpapers toggle)
@@ -551,8 +552,9 @@ Scope {
         ccControls = order;
     }
 
-    readonly property string configDir: Quickshell.env("HOME") + "/.config/macbar"
-    readonly property string dockConfigDir: Quickshell.env("HOME") + "/.config/macdock"
+    // what the shell writes (settings changed here, the compiled shader); settings declared in ~/.config/macbar are read
+    // underneath (LayeredJson.qml)
+    readonly property string stateDir: (Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state") + "/macbar"
     readonly property int popRoom: 900
     // KWin: the bar's window is popRoom tall only while something is drawn below the bar (a popover, a banner). At rest it
     // is the bar plus restRoom, so the compositor is not handed a screen-wide, 900 px tall, almost empty surface to keep
@@ -4352,14 +4354,15 @@ Scope {
     onSettingsSigChanged: if (settingsReady) saveTimer.restart()
     Timer { id: saveTimer; interval: 400; onTriggered: root.saveSettings() }
 
-    function saveSettings() {
+    function settingsObj() {
         var o = {};
         for (var i = 0; i < settingKeys.length; i++) {
             var k = settingKeys[i];
             o[k] = (k === "accent") ? String(root[k]) : root[k];
         }
-        store.setText(JSON.stringify(o, null, 2));
+        return o;
     }
+    function saveSettings() { store.save(settingsObj()); }
     function applySettings(o, keysToApply) {
         if (!o || typeof o !== "object") return;
         for (var i = 0; i < keysToApply.length; i++) {
@@ -4382,26 +4385,20 @@ Scope {
     }
 
     // inherit look from macdock first, then macbar's own file wins
-    FileView {
+    LayeredJson {
         id: dockStore
-        path: root.dockConfigDir + "/settings.json"
-        printErrors: false
-        onLoaded: {
-            try {
-                var o = JSON.parse(text());
-                root.applySettings(o, ["darkMode", "appearanceMode", "accent", "fontFamily", "glassOpacity", "glassRim", "glassGrain", "glassLiquid", "glassBlur", "wallpaperPath"]);
-                if (o.dockStyle !== undefined) root.barStyle = (o.dockStyle === "liquid") ? "liquid" : "blur";
-            } catch (err) { }
-            store.path = root.configDir + "/settings.json";
+        rel: "macdock/settings.json"
+        onLoaded: o => {
+            root.applySettings(o, ["darkMode", "appearanceMode", "accent", "fontFamily", "glassOpacity", "glassRim", "glassGrain", "glassLiquid", "glassBlur", "wallpaperPath"]);
+            if (o && o.dockStyle !== undefined) root.barStyle = (o.dockStyle === "liquid") ? "liquid" : "blur";
+            store.rel = "macbar/settings.json";
         }
-        onLoadFailed: store.path = root.configDir + "/settings.json"
+        onLoadFailed: store.rel = "macbar/settings.json"
     }
-    FileView {
+    LayeredJson {
         id: store
-        path: ""
-        printErrors: false
-        onLoaded: {
-            try { root.applySettings(JSON.parse(text()), root.settingKeys); } catch (err) { }
+        onLoaded: o => {
+            root.applySettings(o, root.settingKeys);
             if (!root.ccMigGame) {
                 root.ccMigGame = true;
                 var cg = root.ccControls.slice();
@@ -4438,7 +4435,7 @@ Scope {
     // the bar strip is glass: Liquid Glass, or a flat pane with KWin's blur behind it
     readonly property bool barGlassOn: barGlass && (liquidActive || kwinOf("bar"))
     readonly property string glassShaderSrc: decodeURIComponent(Qt.resolvedUrl("liquidglass.frag").toString().replace("file://", ""))
-    readonly property string glassShaderOut: configDir + "/liquidglass.frag.qsb"
+    readonly property string glassShaderOut: stateDir + "/liquidglass.frag.qsb"
     readonly property url glassShaderUrl: "file://" + glassShaderOut
 
     onBarStyleChanged: if (barStyle === "liquid") startGlass()
@@ -4457,7 +4454,7 @@ Scope {
             + "  if command -v \"$q\" >/dev/null 2>&1; then \"$q\" --qt6 -o \"$2\" \"$1\" && exit 0; fi; "
             + "done; "
             + "[ -f \"$1.qsb\" ] && cp \"$1.qsb\" \"$2\" && exit 0; "
-            + "[ -f \"$HOME/.config/macdock/liquidglass.frag.qsb\" ] && cp \"$HOME/.config/macdock/liquidglass.frag.qsb\" \"$2\" && exit 0; "
+            + "d=\"${XDG_STATE_HOME:-$HOME/.local/state}/macdock/liquidglass.frag.qsb\"; [ -f \"$d\" ] && cp \"$d\" \"$2\" && exit 0; "
             + "exit 1",
             "sh", root.glassShaderSrc, root.glassShaderOut]
         stderr: StdioCollector { onStreamFinished: if (text.trim() !== "") console.log("[macbar-glass] qsb:", text.trim()) }
@@ -4576,8 +4573,8 @@ Scope {
     // window captures are admitted by the shared gate in shell.qml (hub.tlFor): 0.2 s after a window appears, one every 110 ms
 
     Component.onCompleted: {
+        store.defaults = settingsObj();         // before any file is read: what a key left at its default looks like
         syncAppKeys();
-        Quickshell.execDetached(["mkdir", "-p", configDir]);
         wallpaperColorTimer.start();
         refreshWifi();
         refreshKeyboardLayout();
@@ -4877,8 +4874,8 @@ Scope {
     // $1 = image path. Also stops a running animated wallpaper (mpvpaper) so it does not stay on top of the picture.
     // Clear the watched state before stopping mpvpaper; otherwise the live-wallpaper supervisor respawns it.
     readonly property string stopVideoScript: [
-        'state="$HOME/.config/macshell/wallpaper-video"',
-        'rm -f "$state" "$HOME/.config/macshell/wallpaper-video-play" "$HOME/.config/macshell/wallpaper-video-glass"',
+        'st="${XDG_STATE_HOME:-$HOME/.local/state}/macshell"; state="$st/wallpaper-video"',
+        'rm -f "$state" "$st/wallpaper-video-play" "$st/wallpaper-video-glass"',
         'supfile="$HOME/.cache/macshell/wallsup.pid"',
         'if [ -f "$supfile" ]; then g=$(cat "$supfile" 2>/dev/null); case "$g" in ""|*[!0-9]*) ;; *) kill -TERM -- "-$g" 2>/dev/null ;; esac; rm -f "$supfile"; fi',
         'pkill -CONT -x mpvpaper >/dev/null 2>&1',

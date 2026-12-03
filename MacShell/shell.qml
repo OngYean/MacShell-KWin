@@ -7,7 +7,8 @@
 //   ~/.config/quickshell/macbar/liquidglass.frag
 // Run:  qs -c macbar        (remove your separate `qs -c macdock` autostart)
 //
-// Settings stay where they were: ~/.config/macbar/settings.json and ~/.config/macdock/settings.json (+ pinned.json).
+// Settings are saved under ~/.local/state (macbar/, macdock/, macwidgets/, macshell/); the same files under ~/.config are
+// read underneath, so they can be declared (Nix). A key changed in the shell wins. See LayeredJson.qml.
 // Layer namespaces are unchanged ("macbar" / "macdock"), so your existing layerrule / windowrule lines keep working.
 // The Spotlight IPC bind is unchanged:  qs -c MacShell ipc call spotlight toggle
 //

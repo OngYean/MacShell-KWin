@@ -1,7 +1,7 @@
 // Desktop — the files, folders and apps sitting on your desktop, exactly as macOS shows them.
 //
 // Everything in the XDG Desktop directory appears here. Click to select (Ctrl / Shift-click adds, drag on empty desktop for a
-// selection rectangle), drag to move one or many icons (positions live in ~/.config/macshell/desktop.json), double-click to open,
+// selection rectangle), drag to move one or many icons (positions live in ~/.local/state/macshell/desktop.json), double-click to open,
 // drop one icon onto another to make a folder, drop onto a folder to move into it, right-click for the menu.
 // Any folder can be linked onto the desktop (right-click → Add Folder to Desktop…), and folders can be given a colour.
 //
@@ -255,31 +255,27 @@ Scope {
         command: root.folderGenCommand()
         onExited: root.folderIconsReady = true
     }
-    FileView {
+    LayeredJson {
         id: colorFile
-        path: root.home + "/.config/macshell/desktop-colors.json"
-        watchChanges: true
-        printErrors: false
-        onFileChanged: reload()
-        onLoaded: { try { root.folderColors = JSON.parse(text()); } catch (e) { root.folderColors = ({}); } }
+        rel: "macshell/desktop-colors.json"
+        watch: true
+        onLoaded: o => root.folderColors = (o && typeof o === "object") ? o : ({})
     }
     // ── folder glyphs (the symbol on a folder: code, music, games, ...) ──
-    // The icon pack ships folder_color_<colour>_<glyph>.svg. path → glyph name, kept in ~/.config/macshell/desktop-glyphs.json.
+    // The icon pack ships folder_color_<colour>_<glyph>.svg. path → glyph name, kept in ~/.local/state/macshell/desktop-glyphs.json.
     property var folderGlyphs: ({})
     property var glyphList: ["code", "desktop", "documents", "downloads", "games", "github", "music", "pictures", "projects", "public", "steam", "templates"]
-    FileView {
+    LayeredJson {
         id: glyphFile
-        path: root.home + "/.config/macshell/desktop-glyphs.json"
-        watchChanges: true
-        printErrors: false
-        onFileChanged: reload()
-        onLoaded: { try { root.folderGlyphs = JSON.parse(text()); } catch (e) { root.folderGlyphs = ({}); } }
+        rel: "macshell/desktop-glyphs.json"
+        watch: true
+        onLoaded: o => root.folderGlyphs = (o && typeof o === "object") ? o : ({})
     }
     function setFolderGlyph(paths, name) {
         var m = {}; for (var k in folderGlyphs) m[k] = folderGlyphs[k];
         for (var i = 0; i < paths.length; i++) { if (name === "") delete m[paths[i]]; else m[paths[i]] = name; }
         folderGlyphs = m;
-        Quickshell.execDetached(["sh", "-c", "mkdir -p \"$HOME/.config/macshell\" && printf '%s' \"$1\" > \"$HOME/.config/macshell/desktop-glyphs.json\"", "sh", JSON.stringify(m)]);
+        glyphFile.save(m);
     }
     // which glyphs the installed icon pack really has (looked up once: every folder_color_purple_<glyph> file in the icon folders)
     Process {
@@ -301,7 +297,7 @@ Scope {
         var m = {}; for (var k in folderColors) m[k] = folderColors[k];
         for (var i = 0; i < paths.length; i++) { if (name === "none") delete m[paths[i]]; else m[paths[i]] = name; }
         folderColors = m;
-        Quickshell.execDetached(["sh", "-c", "mkdir -p \"$HOME/.config/macshell\" && printf '%s' \"$1\" > \"$HOME/.config/macshell/desktop-colors.json\"", "sh", JSON.stringify(m)]);
+        colorFile.save(m);
     }
 
     // ── info for Quick Preview ──
@@ -427,18 +423,14 @@ Scope {
             }
         }
     }
-    FileView {
+    LayeredJson {
         id: placeFile
-        path: root.home + "/.config/macshell/desktop.json"
-        watchChanges: true
-        printErrors: false
-        onFileChanged: reload()
-        onLoaded: { try { root.places = JSON.parse(text()); } catch (e) { root.places = ({}); } }
+        rel: "macshell/desktop.json"
+        watch: true
+        onLoaded: o => root.places = (o && typeof o === "object") ? o : ({})
     }
 
-    function savePlaces() {
-        Quickshell.execDetached(["sh", "-c", "mkdir -p \"$HOME/.config/macshell\" && printf '%s' \"$1\" > \"$HOME/.config/macshell/desktop.json\"", "sh", JSON.stringify(places)]);
-    }
+    function savePlaces() { placeFile.save(places); }
     function setPlace(name, screenName, x, y) {
         var m = {}; for (var k in places) m[k] = places[k];
         m[positionKey(screenName, name)] = { x: x, y: y };

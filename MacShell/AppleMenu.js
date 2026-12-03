@@ -1,7 +1,7 @@
 .pragma library
 
 // The items of the top-left ("Apple") menu, in the order they are shown: Settings → Menu Bar → Apple Menu Items, saved
-// as "appleMenuItems" in ~/.config/macbar/settings.json. An entry is { id, label, command }:
+// as "appleMenuItems" in ~/.local/state/macbar/settings.json (or declared in ~/.config/macbar/settings.json). An entry is { id, label, command }:
 //   id       one of `builtin`, "sep" (a separator) or "custom"
 //   label    the name of a custom item (ignored for the others)
 //   command  a custom item's shell command. On a built-in item: "" keeps what the item does, anything else runs instead
