@@ -5056,7 +5056,6 @@ Scope {
                 if (root.hub) root.hub.closeQuietly(closeAll); else closeAll();
             } });
         }
-        
         m.push({ kind: "sep" });
         m.push({ kind: "item", label: I18n.tr("Settings\u2026"), run: function() { root.openPrefs(); } });
 
@@ -5387,7 +5386,15 @@ Scope {
     LayeredJson {
         id: store
         rel: "macdock/pinned.json"
-        onLoaded: a => { if (Array.isArray(a)) { root.pinned = a; root.rebuild(); } }
+        onLoaded: a => {
+            // QML signal delivery converts JS arrays to QVariantList objects; normalize before using JS array checks/methods.
+            var pins = a;
+            if (!Array.isArray(pins) && pins && typeof pins.length === "number") {
+                try { pins = JSON.parse(JSON.stringify(pins)); } catch (e) { pins = null; }
+            }
+            if (Array.isArray(pins)) { root.pinned = pins; root.rebuild(); }
+            else console.warn("MacShell Dock: ignoring non-array pinned.json value");
+        }
     }
 
     Connections {

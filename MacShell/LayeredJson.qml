@@ -50,7 +50,6 @@ QtObject {
     property FileView declaredView: FileView {
         id: configFile
         path: lj.configPath; printErrors: false; watchChanges: lj.watch
-        Component.onCompleted: reload()
         onFileChanged: reload()
         onLoaded: { lj.declared = lj.parse(configFile); lj.cfgDone = true; lj.settle(); }
         onLoadFailed: { lj.declared = undefined; lj.cfgDone = true; lj.settle(); }
@@ -58,7 +57,6 @@ QtObject {
     property FileView stateView: FileView {
         id: stateFile
         path: lj.statePath; printErrors: false; watchChanges: lj.watch
-        Component.onCompleted: reload()
         onFileChanged: reload()
         onLoaded: { lj.mutable = lj.parse(stateFile); lj.stDone = true; lj.settle(); }
         onLoadFailed: { lj.mutable = undefined; lj.stDone = true; lj.settle(); }
