@@ -54,6 +54,8 @@ These handoffs let an agent start from the repository without access to the orig
 
 - [`33-reverse-control-scroll-tests.md`](33-reverse-control-scroll-tests.md) — on `pending-test` (2026-12-02): a Settings → Menu Bar switch reverses the scroll direction of every scrollable control (volume, brightness, keyboard layout, workspaces) at once (F33). The change, limits and test plan.
 
+- [`34-state-settings-tests.md`](34-state-settings-tests.md) — on `pending-test` (2026-12-03): MacShell writes every setting to `~/.local/state` and reads `~/.config` underneath as a declared (Nix) layer, the state copy winning key by key; only keys changed from their declared value or default are saved (F34). **Supersedes the `~/.config/mac*` paths in older briefs**: read them as `~/.local/state/mac*` for writes. The rule, change, limits and test plan.
+
 - [`22-install-pkgbuild-tests.md`](22-install-pkgbuild-tests.md) — on `pending-test` (2026-11-16): installing without Nix (F18): top-level CMake install rules, `install.sh`'s KDE Plasma mode and `--uninstall`, `packaging/arch/PKGBUILD`, `macshell-session autostart`. What was and was not verified, decisions and test plan.
 
 - [`23-apple-menu-tests.md`](23-apple-menu-tests.md) — on `pending-test` (2026-11-16): the top-left menu's items can be arranged, removed, given a command of their own and added to (F19); Recent Items and Force Quit are new. How it works, limits and test plan.
