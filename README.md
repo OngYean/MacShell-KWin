@@ -190,6 +190,7 @@ Compared with [0-ss/MacShell](https://github.com/0-ss/MacShell) at commit
 | App name and menus in the menu bar | The active window's, the same on every screen | One per screen: each screen's bar shows the window that was last active on that screen. On a screen you aren't working on, the name is dimmed and shown without menus, and a click on it activates that window. A screen without such a window shows the desktop's name and menus. Hyprland keeps the shared title. Not yet tested |
 | Popovers and menus with several screens | Each screen's bar, Dock and desktop opens and closes its own | One at a time on all screens together (also on Hyprland): opening the Control Center, a bar menu or popover, Spotlight, the notification centre, a Dock icon's right-click menu or the desktop's right-click menu closes any of these that is open elsewhere, on that screen or another. A click on another screen closes it too: in the top part of that screen (the menu bar and about 900 px below it) the click is used up by closing, as it is beside a popover on its own screen; on a Dock icon or the empty desktop it closes and still does its own job. Not yet tested |
 | `controlcenter` and `notifications` IPC | `controlcenter open` closed the Control Center when it was already open, like `toggle`; `notifications open` did the same, and `notifications` had no `toggle` | `open` only opens and `close` only closes (`controlcenter close` no longer closes another popover); `notifications toggle` is new (also on Hyprland). Not yet tested |
+| Where settings are saved | Read and written in `~/.config` (`macbar/`, `macdock/`, `macwidgets/`, `macshell/`, `maclock/`) | Written to the same files under `~/.local/state`. The `~/.config` copies are still read, underneath, so they can be declared with Nix; a key changed in the shell wins over its declared value. Existing settings keep working without a move. Also on Hyprland. See [Where settings are stored](#where-settings-are-stored). Not yet tested |
 | Menu bar and popover icons | Drawn at 100 % and stretched by the UI scale and bar height, so blurry at other sizes | Drawn at the size they're shown at, and again when the display scale changes; tray icons loaded at 64 px. Not yet tested in Plasma |
 
 ### Removed or unavailable on KDE Plasma
@@ -570,17 +571,41 @@ instead. You can mix them: for example "Stock blur" for the Dock and "KWin blur"
 Not affected: the Settings window's frosted scroll edge and the Clock app's tab marker, which blur MacShell's own
 content rather than what's behind the window; the small pointer under Dock labels; and photo or solid-style widgets.
 
-The choices are stored in `~/.config/macdock/settings.json` as `panelBlur` (panel → `true` for KWin's blur) and
+The choices are stored in `macdock/settings.json` (see [Where settings are stored](#where-settings-are-stored)) as `panelBlur` (panel → `true` for KWin's blur) and
 `panelTint` (panel → 0 to 1). A panel that was never picked follows the older `kwinBlur` switch for everything and
 the global `glassOpacity`.
 
 ### Where settings are stored
 
-| Path | Content |
+MacShell writes its settings to `~/.local/state` (`$XDG_STATE_HOME`) and never to `~/.config`. It reads the same
+file names under `~/.config` (`$XDG_CONFIG_HOME`) too, as a declared layer underneath:
+
+- A settings file is merged key by key, and the `~/.local/state` copy wins. A list or text file (`pinned.json`,
+  notes) is taken whole from `~/.local/state` when it is there, otherwise from `~/.config`.
+- The shell saves only what you changed in it: a key still at its declared value, or at the built-in default when
+  nothing declares it, is left out of the state file. So a key you declare later takes effect, unless you have
+  changed that setting in the shell. To hand a setting back to `~/.config`, delete its key from the state file.
+- Settings from before this change, in `~/.config`, are read as the declared layer and keep working.
+
+This lets Home Manager declare the settings you want fixed, read-only, while the rest (wallpaper, displays, widget
+positions, …) stays changeable in the shell:
+
+```nix
+xdg.configFile."macdock/settings.json".text = builtins.toJSON { iconSize = 48; hideMode = "smart"; };
+xdg.configFile."macbar/settings.json".text = builtins.toJSON { use24h = true; terminal = "konsole"; };
+```
+
+The key names are the ones the shell writes; look at a file it has saved. Not yet tested in Plasma.
+
+| Path (under `~/.local/state`, and declared under `~/.config`) | Content |
 | --- | --- |
-| `~/.config/macbar/settings.json` | Menu bar settings, including the Apple menu's items (`appleMenuItems`) |
-| `~/.config/macdock/settings.json`, `pinned.json` | Dock settings; pinned apps and folders (an entry starting with `/` is a folder) |
-| `~/.config/macwidgets/settings.json`, `images/` | Desktop widgets and the pictures of Image widgets |
+| `macbar/settings.json`, `windecor.json` | Menu bar settings, including the Apple menu's items (`appleMenuItems`) |
+| `macdock/settings.json`, `pinned.json` | Dock settings; pinned apps and folders (an entry starting with `/` is a folder) |
+| `macwidgets/settings.json`, `notes.md`, `reminders.md`, `images/` | Desktop widgets; Notes and Reminders; the pictures of Image widgets |
+| `macshell/displays.json`, `desktop*.json`, `clock.json` | Main display and modes; desktop icon positions, folder colours and symbols; the Clock app |
+| `maclock/settings.json` | Lock screen layout |
+| `~/.local/state/macshell/wallpaper-video*` | The animated wallpaper (Hyprland helpers) |
+| `~/.config/macshell/env`, `~/.config/maclock/sp_dc` | Only read: environment for `macshell-start`; optional Spotify cookie |
 | `~/.cache/macbar/` | Clipboard history helper files |
 | `~/Pictures/Screenshots` | Default screenshot folder |
 
