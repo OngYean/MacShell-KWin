@@ -35,7 +35,7 @@ Region {
         if (!probe || probe.opacity !== next.opacity || probe.x !== next.x || probe.y !== next.y || probe.w !== next.w || probe.h !== next.h || probe.watched !== next.watched)
             probe = next;
     }
-    Timer {
+    property var probeTimer: Timer {
         interval: 33
         repeat: true
         running: gb.on && gb.target !== null
