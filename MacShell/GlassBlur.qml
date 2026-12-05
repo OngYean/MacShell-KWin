@@ -12,11 +12,14 @@ Region {
     property bool on: false
     property real cornerR: 0
 
-    // Where the target is in the window, and how visible. Region only watches its item's own x / y / size, so this reads
-    // everything else that can move it (only while on): every ancestor's position, size, scale and opacity, and the entries
-    // of its `transform` list (a slide-in Translate, a pop-in Scale). It re-runs when any of them changes.
-    readonly property var probe: {
-        if (!on || !target) return null;
+    // QQuickItem.transform is not bindable, so sample the mapped bounds while blur is enabled instead of
+    // reading it in a binding (which produces a QQmlExpression warning and misses transform-only changes).
+    property var probe: null
+    function updateProbe() {
+        if (!on || !target) {
+            probe = null;
+            return;
+        }
         var o = 1, watched = 0;
         for (var it = target; it; it = it.parent) {
             o *= it.opacity;
@@ -28,8 +31,18 @@ Region {
             }
         }
         var r = target.mapToItem(null, 0, 0, target.width, target.height);
-        return { opacity: o, x: r.x, y: r.y, w: r.width, h: r.height, watched: watched };
+        var next = { opacity: o, x: r.x, y: r.y, w: r.width, h: r.height, watched: watched };
+        if (!probe || probe.opacity !== next.opacity || probe.x !== next.x || probe.y !== next.y || probe.w !== next.w || probe.h !== next.h || probe.watched !== next.watched)
+            probe = next;
     }
+    Timer {
+        interval: 33
+        repeat: true
+        running: gb.on && gb.target !== null
+        onTriggered: gb.updateProbe()
+    }
+    onOnChanged: updateProbe()
+    onTargetChanged: updateProbe()
     // hidden, faded out, or warmed up invisibly at opacity 0.01: no blur
     readonly property bool shown: probe !== null && target.visible && probe.w > 0 && probe.h > 0 && probe.opacity > 0.05
     item: shown ? target : null
@@ -60,6 +73,6 @@ Region {
         if (c) c.add(gb);
     }
     onWindowRootChanged: attach()
-    Component.onCompleted: attach()
+    Component.onCompleted: { updateProbe(); attach(); }
     Component.onDestruction: if (collector) collector.remove(gb)
 }
